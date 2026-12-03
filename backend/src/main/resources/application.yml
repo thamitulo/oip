@@ -81,6 +81,8 @@ oip:
     secure-cookies: ${OIP_SECURE_COOKIES:true}
     # AES-256 key (base64 of 32 bytes) for personal data stored encrypted, e.g. directors' identity numbers.
     data-encryption-key: ${OIP_DATA_ENCRYPTION_KEY:}
+    # Key rotation: the old key(s), comma-separated, until DataKeyRotation reports nothing left under them.
+    previous-data-encryption-keys: ${OIP_DATA_ENCRYPTION_PREVIOUS_KEYS:}
   app-url: ${OIP_APP_URL:http://localhost:4200}
   ai:
     # Optional. Without a key, AI features report themselves unavailable. Model/effort are set in the admin UI.
@@ -98,8 +100,17 @@ oip:
     dpi: 300
     timeout: PT60S
     max-pages: ${OIP_OCR_MAX_PAGES:30}
+    # Scanned pages of a tender document read for search and requirement extraction (background job, a few seconds
+    # of CPU per page). 0 = only the text layer is used.
+    extraction-max-pages: ${OIP_OCR_EXTRACTION_MAX_PAGES:10}
   documents:
+    # local (a directory) or s3 (a private bucket, credentials from the default AWS chain, e.g. the server's role).
+    # Switching to s3 moves what is in storage-dir into the bucket after start-up.
+    storage: ${OIP_STORAGE:local}
     storage-dir: ${OIP_STORAGE_DIR:./data/storage}
+    s3:
+      bucket: ${OIP_STORAGE_BUCKET:}
+      region: ${OIP_STORAGE_REGION:af-south-1}
     processing-enabled: ${OIP_DOCUMENTS_PROCESSING_ENABLED:true}
     batch-size: ${OIP_DOCUMENTS_BATCH_SIZE:10}
     original-retention-days: ${OIP_DOCUMENTS_RETENTION_DAYS:90}

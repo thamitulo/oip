@@ -134,7 +134,7 @@ public class DocumentProcessingService {
             FetchResult fetched = http.get(URI.create(doc.getUrl()), source.getRateLimitPerMinute(), maxDownloadBytes);
             String key = "opportunity/" + opportunity.getId() + "/" + sd.getId();
             storage.put(key, fetched.body());
-            TextExtractor.Extraction extraction = textExtractor.extract(fetched.body(), doc.getTitle());
+            TextExtractor.Extraction extraction = textExtractor.extractWithOcr(fetched.body(), doc.getTitle());
             RequirementExtractor.Result findings = requirementExtractor.extract(extraction.text());
             tx.executeWithoutResult(s -> {
                 SourceDocument managed = sourceDocumentRepository.findById(sd.getId()).orElseThrow();

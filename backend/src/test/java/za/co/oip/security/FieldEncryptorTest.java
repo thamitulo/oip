@@ -42,4 +42,31 @@ class FieldEncryptorTest {
         assertThatThrownBy(() -> new FieldEncryptor(Base64.getEncoder().encodeToString(new byte[16])))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void rotationReadsOldValuesAndReEncryptsThemWithTheNewKey() {
+        byte[] raw = new byte[32];
+        raw[0] = 7;
+        String newKey = Base64.getEncoder().encodeToString(raw);
+        String underOldKey = new FieldEncryptor(KEY).encrypt("8001015009087");
+
+        FieldEncryptor rotating = new FieldEncryptor(newKey, KEY);
+        assertThat(rotating.hasPreviousKeys()).isTrue();
+        assertThat(rotating.decrypt(underOldKey)).isEqualTo("8001015009087");
+
+        String rotated = rotating.reEncryptIfNeeded(underOldKey);
+        assertThat(rotated).isNotNull().startsWith("v1:");
+        assertThat(rotating.reEncryptIfNeeded(rotated)).as("already under the current key").isNull();
+        assertThat(new FieldEncryptor(newKey).decrypt(rotated)).as("readable without the old key").isEqualTo("8001015009087");
+        assertThatThrownBy(() -> new FieldEncryptor(newKey).decrypt(underOldKey)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void previousKeysNeedACurrentKeyAndAreValidated() {
+        assertThatThrownBy(() -> new FieldEncryptor("", KEY)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("OIP_DATA_ENCRYPTION_KEY is not");
+        assertThatThrownBy(() -> new FieldEncryptor(KEY, "not-base64!"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("PREVIOUS_KEYS");
+        assertThat(new FieldEncryptor(KEY, " , ").hasPreviousKeys()).isFalse();
+    }
 }

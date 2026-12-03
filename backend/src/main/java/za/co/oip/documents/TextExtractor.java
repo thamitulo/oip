@@ -7,9 +7,22 @@ import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AutoDetectParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.sax.BodyContentHandler;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.rendering.ImageType;
+import org.apache.pdfbox.rendering.PDFRenderer;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import za.co.oip.forms.OcrProperties;
+import za.co.oip.forms.TesseractOcr;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -17,6 +30,10 @@ import java.util.Set;
  * Extracts plain text from documents with Apache Tika. Only an allow-list of formats is accepted; the content
  * type is detected from the bytes (not trusted from the server or file name). Macros and embedded executables
  * are never run: Tika only reads document structure, and embedded documents are not recursed into.
+ * <p>
+ * {@link #extractWithOcr} also reads scanned PDF pages (pages with almost no text layer) with Tesseract, up to
+ * {@code oip.ocr.extraction-max-pages} per document. It is meant for the background document job: OCR costs a few
+ * seconds of CPU per page, so requests that wait for the result use {@link #extract}.
  */
 @Component
 public class TextExtractor {
@@ -54,8 +71,29 @@ public class TextExtractor {
         }
     }
 
+    private static final Logger log = LoggerFactory.getLogger(TextExtractor.class);
+    /** A PDF page with fewer non-space characters than this is treated as scanned (as in form filling). */
+    static final int SCANNED_PAGE_CHARS = 20;
+
     private final AutoDetectParser parser = new AutoDetectParser();
     private final DefaultDetector detector = new DefaultDetector();
+    private final TesseractOcr ocr;
+    private final int ocrMaxPages;
+
+    /** Without OCR. */
+    public TextExtractor() {
+        this(null, 0);
+    }
+
+    @Autowired
+    public TextExtractor(TesseractOcr ocr, OcrProperties ocrProperties) {
+        this(ocr, ocrProperties.extractionMaxPages());
+    }
+
+    TextExtractor(TesseractOcr ocr, int ocrMaxPages) {
+        this.ocr = ocr;
+        this.ocrMaxPages = ocrMaxPages;
+    }
 
     public String detect(byte[] data, String fileName) {
         Metadata metadata = new Metadata();
@@ -71,9 +109,18 @@ public class TextExtractor {
     }
 
     public Extraction extract(byte[] data, String fileName) {
+        return extract(data, fileName, false);
+    }
+
+    /** Like {@link #extract}, and scanned PDF pages are read with OCR when it is available (slow: background use). */
+    public Extraction extractWithOcr(byte[] data, String fileName) {
+        return extract(data, fileName, true);
+    }
+
+    private Extraction extract(byte[] data, String fileName, boolean withOcr) {
         String type = detect(data, fileName);
         if (ZIP.equals(type)) {
-            return extractZip(data);
+            return extractZip(data, withOcr);
         }
         if (!ALLOWED_TYPES.contains(type)) {
             throw new UnsupportedDocumentException("Unsupported document type: " + type);
@@ -101,7 +148,58 @@ public class TextExtractor {
                 // leave null
             }
         }
+        if (withOcr && "application/pdf".equals(type) && !truncated && ocrEnabled()) {
+            String scanned = readScannedPages(data);
+            if (!scanned.isEmpty()) {
+                text = (text.strip() + scanned).strip();
+                if (text.length() > MAX_CHARS) {
+                    text = text.substring(0, MAX_CHARS);
+                    truncated = true;
+                }
+            }
+        }
         return new Extraction(type, text, truncated, pages);
+    }
+
+    private boolean ocrEnabled() {
+        return ocr != null && ocrMaxPages > 0 && ocr.isAvailable();
+    }
+
+    /**
+     * OCR text of the PDF's scanned pages, each under a header naming the page, or "" when there are none. Pages
+     * with a text layer are left to Tika. Failures are logged and end OCR for the document: the text layer is kept.
+     */
+    String readScannedPages(byte[] data) {
+        StringBuilder out = new StringBuilder();
+        int read = 0;
+        int skipped = 0;
+        try (PDDocument doc = Loader.loadPDF(data)) {
+            PDFTextStripper stripper = new PDFTextStripper();
+            PDFRenderer renderer = null;
+            for (int i = 0; i < doc.getNumberOfPages(); i++) {
+                stripper.setStartPage(i + 1);
+                stripper.setEndPage(i + 1);
+                if (stripper.getText(doc).replaceAll("\\s", "").length() >= SCANNED_PAGE_CHARS) continue;
+                if (read >= ocrMaxPages) {
+                    skipped++;
+                    continue;
+                }
+                if (renderer == null) renderer = new PDFRenderer(doc);
+                BufferedImage image = renderer.renderImageWithDPI(i, ocr.dpi(), ImageType.GRAY);
+                String pageText = ocr.readText(image).replace('\u0000', ' ').strip();
+                read++;
+                if (!pageText.isEmpty()) {
+                    out.append("\n\n===== Page ").append(i + 1).append(" (scanned, read by OCR) =====\n").append(pageText);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("OCR of scanned PDF pages stopped after {} page(s): {}", read, e.getMessage());
+        }
+        if (skipped > 0) {
+            out.append("\n\n[Scanned pages not read by OCR: ").append(skipped)
+                    .append(" (the limit is ").append(ocrMaxPages).append(" per document)]");
+        }
+        return out.toString();
     }
 
     /**
@@ -109,13 +207,17 @@ public class TextExtractor {
      * header line with its name. Entries are read in memory within the size limits; nothing is written to disk.
      */
     Extraction extractZip(byte[] data) {
+        return extractZip(data, false);
+    }
+
+    private Extraction extractZip(byte[] data, boolean withOcr) {
         StringBuilder text = new StringBuilder();
         boolean truncated = false;
         int pages = 0;
         boolean anyPages = false;
         int used = 0;
         long total = 0;
-        java.util.List<String> skipped = new java.util.ArrayList<>();
+        List<String> skipped = new ArrayList<>();
         try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(new ByteArrayInputStream(data))) {
             for (java.util.zip.ZipEntry e; (e = zip.getNextEntry()) != null; ) {
                 String name = e.getName();
@@ -136,7 +238,7 @@ public class TextExtractor {
                 if (!ALLOWED_TYPES.contains(type)) { skipped.add(base); continue; }
                 used++;
                 try {
-                    Extraction inner = extract(entry, base);
+                    Extraction inner = extract(entry, base, withOcr);
                     text.append("\n\n===== ").append(base).append(" =====\n").append(inner.text());
                     truncated |= inner.truncated();
                     if (inner.pageCount() != null) { pages += inner.pageCount(); anyPages = true; }

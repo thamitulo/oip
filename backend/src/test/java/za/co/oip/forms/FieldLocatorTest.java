@@ -165,7 +165,7 @@ class FieldLocatorTest {
 
     /** Layout with table rules, as the service reads it (OCR switched off). */
     static List<Placement> locateWithRules(byte[] pdf, FillData data) throws Exception {
-        OcrProperties off = new OcrProperties(false, null, null, 0, null, 0);
+        OcrProperties off = new OcrProperties(false, null, null, 0, null, 0, 0);
         try (PDDocument doc = FormRenderer.load(pdf)) {
             return FieldLocator.locate(new PdfLayoutReader(new TesseractOcr(off), off).read(doc).pages(), data).placements();
         }
