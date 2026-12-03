@@ -36,6 +36,11 @@
             <groupId>io.awspring.cloud</groupId>
             <artifactId>spring-cloud-aws-starter-secrets-manager</artifactId>
         </dependency>
+        <!-- Document storage in S3 when OIP_STORAGE=s3 (version from the AWS SDK BOM that spring-cloud-aws imports). -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+        </dependency>
         <!-- Web, security, persistence -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

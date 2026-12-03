@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIf("tesseractInstalled")
 class TesseractOcrIT {
 
-    static final OcrProperties PROPS = new OcrProperties(true, "tesseract", "eng", 300, Duration.ofSeconds(60), 5);
+    static final OcrProperties PROPS = new OcrProperties(true, "tesseract", "eng", 300, Duration.ofSeconds(60), 5, 0);
 
     static boolean tesseractInstalled() {
         return new TesseractOcr(PROPS).isAvailable();

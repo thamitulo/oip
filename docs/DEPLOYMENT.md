@@ -11,11 +11,14 @@
 The backend image includes Tesseract OCR (English) for scanned tender forms, which adds about 85 MB. Without it
 (e.g. running the jar locally on Windows) digital PDFs are still filled and scanned pages are reported as
 unreadable. Settings: `OIP_OCR_ENABLED`, `OIP_OCR_COMMAND`, `OIP_OCR_LANGUAGE`, `OIP_OCR_MAX_PAGES` (30 scanned
-pages per form).
+pages per form). The background document job also reads scanned pages of tender documents for search and
+requirement extraction, up to `OIP_OCR_EXTRACTION_MAX_PAGES` (default 10) per document; each page costs a few
+seconds of CPU, and 0 turns it off.
 
 `OIP_DATA_ENCRYPTION_KEY` (`openssl rand -base64 32`) encrypts directors' identity numbers. It is required by
 `docker-compose.prod.yml` and optional locally. Store a copy outside the server; restoring a database backup
-without the same key leaves identity numbers unreadable.
+without the same key leaves identity numbers unreadable. To rotate it, see "Rotating the data encryption key" in
+SECURITY.md.
 
 Local: `docker compose up --build` (see README). Compose binds ports to `127.0.0.1` only. Host ports are
 configurable when another project already uses them: `OIP_WEB_PORT` (4200), `OIP_API_PORT` (8080),
@@ -43,7 +46,12 @@ the address people use, because it is used in e-mailed links.
 6. **AI (optional):** set `ANTHROPIC_API_KEY`; choose model, effort and daily limits under Administration → AI settings.
 7. **E-mail:** set `OIP_MAIL_ENABLED=true`, `OIP_MAIL_HOST/PORT/USERNAME/PASSWORD`, `OIP_MAIL_FROM` and `OIP_APP_URL`
    (links in e-mails). Compose uses the bundled Mailpit (http://localhost:8025).
-8. **Documents:** mount persistent storage at `OIP_STORAGE_DIR` (Compose: volume `oip-storage`). Back it up with the database.
+8. **Documents:** either mount persistent storage at `OIP_STORAGE_DIR` (Compose: volume `oip-storage`; back it up with
+   the database), or set `OIP_STORAGE=s3` and `OIP_STORAGE_BUCKET` (and `OIP_STORAGE_REGION`, default `af-south-1`) to
+   keep them in a private S3 bucket. S3 credentials come from the default AWS chain (on AWS, the server's IAM role;
+   bluetank-infra `storage_bucket = true` creates the bucket and grants it). Switching an existing installation to S3
+   keeps reading files still in `OIP_STORAGE_DIR` and moves them into the bucket in the background after start-up
+   (failures are retried at the next start), so keep that directory mounted until the log stops reporting moves.
 9. **Cookies:** keep `OIP_SECURE_COOKIES=true` (default) behind HTTPS.
 10. **Observability:** scrape `/actuator/prometheus` (platform-admin token required, or expose the management
    port on an internal network only). Useful metrics: `oip_crawl_runs_total{source,outcome}`,

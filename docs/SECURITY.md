@@ -73,6 +73,12 @@ fixes its chain.
   drafts store masked values only; the real numbers are decrypted into a filled PDF at generation, for those same
   users, and that PDF is a tenant-scoped bid document. Without the key, identity numbers cannot be saved and nothing
   else is affected. **Back the key up separately from the database**: without it, stored numbers cannot be read.
+- Rotating the data encryption key: generate a new key, set it as `OIP_DATA_ENCRYPTION_KEY` and put the old one in
+  `OIP_DATA_ENCRYPTION_PREVIOUS_KEYS` (comma-separated if there are several), then restart. Values under an old key
+  stay readable, and at start-up `DataKeyRotation` re-encrypts every stored identity number with the new key. When
+  the log says nothing is left under a previous key, remove `OIP_DATA_ENCRYPTION_PREVIOUS_KEYS` and restart. Keep
+  the old key's backup until a database backup taken after the rotation exists. The rotation can be interrupted and
+  is safe to repeat; values that no configured key can read are logged and left as they are.
 - Still to do: a published privacy notice and terms of use (legal text), and an operator process for requests
   received outside the app.
 

@@ -56,19 +56,31 @@ public class TesseractOcr {
 
     /** Words found on the image, in points (72 per inch) from the top-left. */
     public List<Layout.Word> read(BufferedImage image) {
+        return parseTsv(run(image, "tsv"), 72f / properties.dpi());
+    }
+
+    /** The image's text in reading order, as plain lines (for searching and requirement extraction). */
+    public String readText(BufferedImage image) {
+        return run(image);
+    }
+
+    /** Runs Tesseract on the image with the given output configs (none = plain text) and returns its output. */
+    private String run(BufferedImage image, String... configs) {
         Path png = null;
         try {
             png = Files.createTempFile("oip-ocr-", ".png");
             ImageIO.write(image, "png", png.toFile());
-            Process p = new ProcessBuilder(properties.command(), png.toString(), "stdout", "-l", properties.language(),
-                    "--psm", "3", "tsv").redirectError(ProcessBuilder.Redirect.DISCARD).start();
-            String tsv = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            List<String> command = new ArrayList<>(List.of(properties.command(), png.toString(), "stdout",
+                    "-l", properties.language(), "--psm", "3"));
+            command.addAll(List.of(configs));
+            Process p = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             if (!p.waitFor(properties.timeout().toMillis(), TimeUnit.MILLISECONDS)) {
                 p.destroyForcibly();
                 throw new IllegalStateException("OCR timed out");
             }
             if (p.exitValue() != 0) throw new IllegalStateException("OCR failed (exit " + p.exitValue() + ")");
-            return parseTsv(tsv, 72f / properties.dpi());
+            return out;
         } catch (IOException e) {
             throw new IllegalStateException("OCR failed: " + e.getMessage(), e);
         } catch (InterruptedException e) {

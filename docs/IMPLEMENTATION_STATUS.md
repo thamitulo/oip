@@ -1,8 +1,8 @@
 # Implementation status
 
-Last updated: 2026-11-18.
+Last updated: 2026-12-03.
 
-Verification: backend **126 tests** (2026-11-18) (unit + Testcontainers/PostgreSQL 17 integration; the opt-in live check and
+Verification: backend **137 tests** (2026-12-03) (unit + Testcontainers/PostgreSQL 17 integration; the opt-in live check and
 the Tesseract OCR test are skipped where Tesseract is not installed; the OCR test passes in a container with it). The
 form-filling flow was also run end to end in the Docker stack with a digital and a scanned SBD 1/SBD 4 test form, frontend **16 tests** (Vitest), clean production frontend build (2026-11-18), and on 2026-11-13 a Docker Compose stack (postgres +
 backend + nginx frontend + mailpit) healthy, and an end-to-end smoke run through nginx. The smoke run covered
@@ -67,8 +67,10 @@ Live catalogue (2026-11-12): 2,096 active opportunities, 18 mining-related. Subm
       entry is shown. A requirement repeated across documents is listed once.
 - [x] ZIP tender packs (in-memory, size-limited) and PowerPoint documents; downloads up to 60 MB
 - [x] OpenDocument files (.odt, .ods, .odp), also inside ZIP tender packs
-- [ ] Object storage (S3-compatible) instead of a local volume; OCR for scanned PDFs in requirement extraction
-      (OCR is used for form filling, see Phase 7)
+- [x] Object storage: `OIP_STORAGE=s3` keeps documents in a private S3 bucket (SSE-S3, the server's IAM role);
+      switching over moves the existing local files into the bucket in the background
+- [x] OCR for scanned PDF pages in the background document job (Tesseract, up to `OIP_OCR_EXTRACTION_MAX_PAGES`
+      pages per document, default 10), so their requirements are extracted and they are searchable
 
 ## Phase 6 — AI classification and matching ✅ (AI needs an API key)
 
@@ -137,11 +139,11 @@ guessed at in code.
 | 5 | AI features | `ANTHROPIC_API_KEY` | Set the key; tune in Admin → AI |
 | 6 | PostgreSQL row-level security | Design decision (defence in depth vs. complexity) | Tenant isolation is enforced in services and tested today; RLS would add a second layer per tenant table |
 | 7 | Load testing | Target load figures | Agree expected users/crawl volume, then run k6/Gatling against the production compose |
-| 8 | Object storage for documents | Choice of provider (S3 af-south-1 vs. other) | Replace `DocumentStorage` local volume with an S3 implementation |
-| 9 | OCR for requirement extraction of scanned tender PDFs | Decision on CPU time per crawl | Tesseract is now in the image (about 85 MB; used for form filling); extend `TextExtractor` to use it for scanned documents |
+| 8 | Object storage for documents | Infrastructure: turn the bucket on | Built (2026-12-03, `S3DocumentStorage`). On AWS: bluetank-infra `storage_bucket = true` for oip and `OIP_STORAGE=s3`; existing files move over by themselves |
+| 9 | OCR for requirement extraction of scanned tender PDFs | Tuning on real crawl volume | Built (2026-12-03): up to 10 scanned pages per document in the background job. Watch document processing time and adjust `OIP_OCR_EXTRACTION_MAX_PAGES` (0 = off) |
 | 10 | DLRRD certificate workaround | DLRRD fixing its certificate chain | Remove the trusted intermediate from `application.yml` once fixed |
 | 11 | Province coverage | Sources publishing province | Nothing to do in code; filled where the source or title names it |
 | 12 | Word (.docx) form filling | Next iteration (agreed: PDF first) | Fill the table cell or line after each label in returnable Word forms |
 | 13 | Form filling accuracy on real tenders | Feedback from real use | Detection is heuristic: label patterns in `FormField`, layout in `FieldLocator`. Collect forms that fill badly and add their wording; users can always drag, edit or add values before generating |
-| 14 | Encryption key management | Production secret store | Keep `OIP_DATA_ENCRYPTION_KEY` in a secret manager with a backup; key rotation would need a re-encrypt job (not built) |
+| 14 | Encryption key management | A backup of the key outside AWS | The key lives in AWS Secrets Manager (`oip/<env>`, AWS-SECRETS.md). Rotation is built (2026-12-03, `OIP_DATA_ENCRYPTION_PREVIOUS_KEYS` + `DataKeyRotation`, SECURITY.md). Keep an offline copy of the key |
 
