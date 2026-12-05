@@ -271,8 +271,11 @@ class CrawlerIT extends IntegrationTest {
         List<Map<String, Object>> enabled = jdbc.queryForList("select name from source_registry where enabled and id::text like 'c0000000%'");
         assertThat(enabled).extracting(m -> m.get("name")).containsExactlyInAnyOrder("eTenders (National Treasury)", "Tharisa opportunity portal",
                 "DLRRD state farms to lease");
+        // Migrations must not seed opportunities. Other integration tests share this database and add fixtures under
+        // the seeded eTenders source, always titled "TEST DATA ...", so those are left out (otherwise class order decides).
         Integer opportunitiesSeeded = jdbc.queryForObject(
-                "select count(*) from opportunities o join source_registry s on s.id = o.source_id where s.id::text like 'c0000000%'",
+                "select count(*) from opportunities o join source_registry s on s.id = o.source_id"
+                        + " where s.id::text like 'c0000000%' and o.title not like 'TEST DATA%'",
                 Integer.class);
         assertThat(opportunitiesSeeded).isZero();
     }
