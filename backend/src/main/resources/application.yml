@@ -46,7 +46,7 @@ spring:
     default-property-inclusion: always
 
 server:
-  port: ${OIP_PORT:8080}
+  port: ${OIP_PORT:8082}
   shutdown: graceful
   error:
     include-stacktrace: never

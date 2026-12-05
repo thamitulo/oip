@@ -1,7 +1,7 @@
 # Local development stack for the Opportunity Intelligence Platform.
 #   cp .env.example .env   # then set OIP_DB_PASSWORD, OIP_JWT_SECRET and the bootstrap admin
 #   docker compose up --build
-# Frontend: http://localhost:4200   API: http://localhost:8080   API docs: http://localhost:4200/swagger-ui.html
+# Frontend: http://localhost:4200   API: http://localhost:8082   API docs: http://localhost:4200/swagger-ui.html
 # Local mail (notifications): http://localhost:8025
 # Host ports are configurable (OIP_WEB_PORT, OIP_API_PORT, OIP_MAIL_UI_PORT) so the stack can run beside other projects.
 name: oip
@@ -52,7 +52,7 @@ services:
     volumes:
       - oip-storage:/data/storage
     ports:
-      - "127.0.0.1:${OIP_API_PORT:-8080}:8080"
+      - "127.0.0.1:${OIP_API_PORT:-8082}:8080"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness | grep -q UP"]
       interval: 10s

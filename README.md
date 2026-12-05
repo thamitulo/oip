@@ -54,7 +54,7 @@ docker compose up --build
 - Local e-mail (Mailpit): http://localhost:8025
 - AI: optional — set `ANTHROPIC_API_KEY` in `.env` to enable the assistant, then tune model/effort/limits under Administration → AI settings
 - API docs (Swagger UI): http://localhost:4200/swagger-ui.html, OpenAPI JSON at `/v3/api-docs`
-- Health: http://localhost:8080/actuator/health
+- Health: http://localhost:8082/actuator/health
 
 Scheduled crawling is **off** locally (`OIP_CRAWLER_SCHEDULER_ENABLED=false`). As the platform admin, open
 **Source management → eTenders OCDS API → Crawl now** to fetch real tenders.
@@ -68,11 +68,11 @@ docker compose up -d postgres                     # database only
 cd backend
 set -a; . ../.env; set +a                         # bash; values in .env are quoted where needed
 export OIP_DB_URL=jdbc:postgresql://localhost:5432/oip OIP_DB_USERNAME=oip
-./mvnw spring-boot:run                            # API on :8080
+./mvnw spring-boot:run                            # API on :8082
 
 cd ../frontend
 npm install
-npm start                                         # http://localhost:4200, proxies /api to :8080
+npm start                                         # http://localhost:4200, proxies /api to :8082
 ```
 
 ### Commands
