@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-03.
+Last updated: 2026-12-05.
 
 Verification: backend **137 tests** (2026-12-03) (unit + Testcontainers/PostgreSQL 17 integration; the opt-in live check and
 the Tesseract OCR test are skipped where Tesseract is not installed; the OCR test passes in a container with it). The
@@ -108,6 +108,9 @@ Live catalogue (2026-11-12): 2,096 active opportunities, 18 mining-related. Subm
 - [ ] Load testing; PostgreSQL row-level security; privacy notice and legal text
 - [x] Production compose for a single VM: Caddy (automatic HTTPS), nightly `pg_dump`, optional S3 copy (DEPLOYMENT.md)
 - [x] Scheduled crawling refuses to start without a real contact in the crawler user agent
+- [x] CI (`.github/workflows/ci.yml`): backend tests (with Testcontainers and Tesseract) and frontend tests plus the
+      production build run on every pull request. `deploy.yml` runs the same checks first, so a commit that fails them
+      is never built or deployed to staging (2026-12-05)
 
 Infrastructure: host ports are configurable (`OIP_WEB_PORT`, `OIP_API_PORT`, `OIP_MAIL_UI_PORT`) so the stack can
 run beside other projects.
@@ -139,11 +142,12 @@ guessed at in code.
 | 5 | AI features | `ANTHROPIC_API_KEY` | Set the key; tune in Admin → AI |
 | 6 | PostgreSQL row-level security | Design decision (defence in depth vs. complexity) | Tenant isolation is enforced in services and tested today; RLS would add a second layer per tenant table |
 | 7 | Load testing | Target load figures | Agree expected users/crawl volume, then run k6/Gatling against the production compose |
-| 8 | Object storage for documents | Infrastructure: turn the bucket on | Built (2026-12-03, `S3DocumentStorage`). On AWS: bluetank-infra `storage_bucket = true` for oip and `OIP_STORAGE=s3`; existing files move over by themselves |
+| 8 | Object storage for documents | `terraform apply` of bluetank-infra (staging, then prod) | Built (2026-12-03, `S3DocumentStorage`). Wired up in bluetank-infra (2026-12-05: `storage_bucket = true`, `OIP_STORAGE=s3`). After the apply and the next deploy, existing files move into the bucket by themselves; keep the old volume until the log stops reporting moves |
 | 9 | OCR for requirement extraction of scanned tender PDFs | Tuning on real crawl volume | Built (2026-12-03): up to 10 scanned pages per document in the background job. Watch document processing time and adjust `OIP_OCR_EXTRACTION_MAX_PAGES` (0 = off) |
 | 10 | DLRRD certificate workaround | DLRRD fixing its certificate chain | Remove the trusted intermediate from `application.yml` once fixed |
 | 11 | Province coverage | Sources publishing province | Nothing to do in code; filled where the source or title names it |
 | 12 | Word (.docx) form filling | Next iteration (agreed: PDF first) | Fill the table cell or line after each label in returnable Word forms |
 | 13 | Form filling accuracy on real tenders | Feedback from real use | Detection is heuristic: label patterns in `FormField`, layout in `FieldLocator`. Collect forms that fill badly and add their wording; users can always drag, edit or add values before generating |
 | 14 | Encryption key management | A backup of the key outside AWS | The key lives in AWS Secrets Manager (`oip/<env>`, AWS-SECRETS.md). Rotation is built (2026-12-03, `OIP_DATA_ENCRYPTION_PREVIOUS_KEYS` + `DataKeyRotation`, SECURITY.md). Keep an offline copy of the key |
+| 15 | Production settings in bluetank-infra | Real values from the owner | `prod.tfvars` and `staging.tfvars` still have `bootstrap_admin_email = "you@example.com"`, and prod has no `mail_host`, so invitations, password resets and notifications are not e-mailed. Set both before the first prod deploy (the admin e-mail only counts on the first start) |
 

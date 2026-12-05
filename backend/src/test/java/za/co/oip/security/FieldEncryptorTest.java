@@ -25,8 +25,10 @@ class FieldEncryptorTest {
     void detectsTamperingAndWrongKeys() {
         FieldEncryptor e = new FieldEncryptor(KEY);
         String c = e.encrypt("8001015009087");
-        char last = c.charAt(c.length() - 2);
-        String tampered = c.substring(0, c.length() - 2) + (last == 'A' ? 'B' : 'A') + c.charAt(c.length() - 1);
+        // Flip a bit in the decoded bytes: editing a base64 character can land on padding bits and change nothing.
+        byte[] raw = Base64.getDecoder().decode(c.substring(3));
+        raw[raw.length - 1] ^= 1;
+        String tampered = "v1:" + Base64.getEncoder().encodeToString(raw);
         assertThatThrownBy(() -> e.decrypt(tampered)).isInstanceOf(IllegalStateException.class);
 
         byte[] other = new byte[32];
