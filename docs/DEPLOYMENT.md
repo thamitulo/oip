@@ -39,8 +39,10 @@ OIP runs on the shared Bluetank server; its compose file, secret, bucket and dep
    same images.
 
 Documents are kept in the app's private S3 bucket (`OIP_STORAGE=s3`, bluetank-infra `storage_bucket = true`).
-Before the first prod release, set `oip.bootstrap_admin_email` and `oip.mail_host` (with its credentials) in
-bluetank-infra's `prod.tfvars`; without mail, invitations and password resets cannot be sent.
+E-mail goes through Amazon SES SMTP as `no-reply@<oip.ses_domain>` (for now `yenza.app`, already verified for
+yenza); bluetank-infra creates a send-only SMTP user and puts its login in the secret. Another SMTP service works
+too: leave `ses_domain` empty and set `oip.mail_host` and its login. `oip.bootstrap_admin_email` in `prod.tfvars` is
+used only on the first start.
 
 ## Production guidance (any container platform)
 
