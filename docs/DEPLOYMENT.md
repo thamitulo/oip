@@ -25,6 +25,23 @@ configurable when another project already uses them: `OIP_WEB_PORT` (4200), `OIP
 `OIP_MAIL_UI_PORT` (8025), e.g. `OIP_WEB_PORT=4300 OIP_API_PORT=8180 docker compose up -d`. Set `OIP_APP_URL` to
 the address people use, because it is used in e-mailed links.
 
+## AWS (shared Bluetank server)
+
+OIP runs on the shared Bluetank server; its compose file, secret, bucket and deploy command come from bluetank-infra
+(`apps/oip`). The pipeline:
+
+1. **Pull request:** `ci.yml` runs the backend tests (unit and Testcontainers/PostgreSQL, Tesseract installed) and the
+   frontend tests and production build. Make the `backend` and `frontend` checks required in the branch protection
+   for `main`.
+2. **Merge to main:** `deploy.yml` runs the same checks, then builds both images, pushes them to ECR tagged with the
+   commit SHA and deploys them to staging.
+3. **Prod:** Actions → Promote to prod (or `scripts/aws-deploy.sh prod`) deploys a commit that reached staging, with the
+   same images.
+
+Documents are kept in the app's private S3 bucket (`OIP_STORAGE=s3`, bluetank-infra `storage_bucket = true`).
+Before the first prod release, set `oip.bootstrap_admin_email` and `oip.mail_host` (with its credentials) in
+bluetank-infra's `prod.tfvars`; without mail, invitations and password resets cannot be sent.
+
 ## Production guidance (any container platform)
 
 1. **Database:** managed PostgreSQL 17 (e.g. AWS RDS/Aurora, Azure Database for PostgreSQL, Google Cloud SQL)

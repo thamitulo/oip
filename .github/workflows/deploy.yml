@@ -19,7 +19,12 @@ env:
   AWS_REGION: af-south-1
 
 jobs:
+  # Nothing is built or deployed unless the tests pass (ci.yml).
+  test:
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     environment: staging # pushes with the staging role; prod deploys the same tags
     strategy:
