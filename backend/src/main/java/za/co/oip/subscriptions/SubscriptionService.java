@@ -16,7 +16,7 @@ import java.util.UUID;
 @Service
 public class SubscriptionService {
 
-    /** Seeded in V1__identity_and_tenancy.sql. */
+    /** Seeded in V2__reference_data.sql. */
     public static final UUID DEFAULT_PLAN_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     private final TenantSubscriptionRepository repository;

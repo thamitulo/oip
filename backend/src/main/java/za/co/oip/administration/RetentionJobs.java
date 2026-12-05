@@ -11,7 +11,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 
-/** Applies the retention periods configured in {@code system_settings} (see V11). Runs nightly. */
+/** Applies the retention periods configured in {@code system_settings} (seeded in V2__reference_data.sql). Runs nightly. */
 @Component
 public class RetentionJobs {
 
