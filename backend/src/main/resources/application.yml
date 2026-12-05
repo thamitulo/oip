@@ -32,6 +32,16 @@ spring:
     port: ${OIP_MAIL_PORT:1025}
     username: ${OIP_MAIL_USERNAME:}
     password: ${OIP_MAIL_PASSWORD:}
+    properties:
+      # A real SMTP service (Amazon SES, Brevo, Mailgun) on port 587: OIP_MAIL_SECURE=true requires STARTTLS and logs
+      # in. Off for the local Mailpit, which speaks plain SMTP.
+      "[mail.smtp.auth]": ${OIP_MAIL_SECURE:false}
+      "[mail.smtp.starttls.enable]": ${OIP_MAIL_SECURE:false}
+      "[mail.smtp.starttls.required]": ${OIP_MAIL_SECURE:false}
+      # Without timeouts a stalled mail server would hang the notification jobs.
+      "[mail.smtp.connectiontimeout]": 10000
+      "[mail.smtp.timeout]": 20000
+      "[mail.smtp.writetimeout]": 20000
   jackson:
     default-property-inclusion: always
 

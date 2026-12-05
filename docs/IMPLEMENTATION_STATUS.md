@@ -149,5 +149,5 @@ guessed at in code.
 | 12 | Word (.docx) form filling | Next iteration (agreed: PDF first) | Fill the table cell or line after each label in returnable Word forms |
 | 13 | Form filling accuracy on real tenders | Feedback from real use | Detection is heuristic: label patterns in `FormField`, layout in `FieldLocator`. Collect forms that fill badly and add their wording; users can always drag, edit or add values before generating |
 | 14 | Encryption key management | A backup of the key outside AWS | The key lives in AWS Secrets Manager (`oip/<env>`, AWS-SECRETS.md). Rotation is built (2026-12-03, `OIP_DATA_ENCRYPTION_PREVIOUS_KEYS` + `DataKeyRotation`, SECURITY.md). Keep an offline copy of the key |
-| 15 | Production settings in bluetank-infra | Real values from the owner | `prod.tfvars` and `staging.tfvars` still have `bootstrap_admin_email = "you@example.com"`, and prod has no `mail_host`, so invitations, password resets and notifications are not e-mailed. Set both before the first prod deploy (the admin e-mail only counts on the first start) |
+| 15 | E-mail from its own domain | A verified SES domain for OIP | Mail goes through Amazon SES as `no-reply@yenza.app` (2026-12-05, bluetank-infra `oip.ses_domain`; STARTTLS via `OIP_MAIL_SECURE`). Once an OIP domain is verified in SES, set `ses_domain` to it. The prod bootstrap admin is set in `prod.tfvars` |
 

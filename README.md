@@ -105,6 +105,7 @@ All configuration is via environment variables (see [.env.example](.env.example)
 | `OIP_LOG_FORMAT` | `ecs`/`logstash` for JSON logs | plain |
 | `ANTHROPIC_API_KEY` | Enables AI features (assistant, fit assessment, classification) | — (AI off) |
 | `OIP_MAIL_ENABLED`, `OIP_MAIL_HOST/PORT/USERNAME/PASSWORD`, `OIP_MAIL_FROM` | E-mail notifications | Compose: Mailpit |
+| `OIP_MAIL_SECURE` | STARTTLS and SMTP login, needed by SES/Brevo/Mailgun on 587 | `false` (prod compose: `true`) |
 | `OIP_APP_URL` | Base URL used in e-mail links | `http://localhost:4200` |
 | `OIP_STORAGE_DIR` | Stored documents | `./data/storage` (Compose: volume) |
 | `OIP_SECURE_COOKIES` | Secure flag on the refresh cookie (keep `true` behind HTTPS) | `true` (Compose: `false`) |
