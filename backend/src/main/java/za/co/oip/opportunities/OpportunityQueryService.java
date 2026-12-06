@@ -95,7 +95,7 @@ public class OpportunityQueryService {
     public enum BriefingFilter { ANY_BRIEFING, NO_BRIEFING, COMPULSORY, COMPULSORY_UPCOMING, COMPULSORY_PASSED, NO_COMPULSORY }
 
     private static final String HAS_BRIEFING =
-            "(o.briefing_at is not null or o.briefing_compulsory = true or nullif(trim(o.briefing_details), '') is not null)";
+            "(o.briefing_at is not null or coalesce(o.briefing_compulsory, false) or nullif(trim(o.briefing_details), '') is not null)";
 
     /**
      * Catalogue filters. {@code activeOnly} (the default) shows opportunities that are open or of unknown
