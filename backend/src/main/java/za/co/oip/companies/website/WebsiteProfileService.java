@@ -188,7 +188,7 @@ public class WebsiteProfileService {
                     || !uri.getScheme().startsWith("http")) continue;
             String path = uri.getPath() == null ? "" : uri.getPath();
             if (path.isEmpty() || path.equals("/") || NOT_A_PAGE.matcher(path).find()) continue; // the home page, anchors on it, files
-            String key = uri.getScheme() + "://" + uri.getHost() + path;
+            String key = uri.getScheme() + "://" + uri.getRawAuthority() + uri.getRawPath(); // keeps the port; drops query and fragment
             if (found.containsKey(key) || key.equals(home.url().toString().replaceAll("[?#].*$", ""))) continue;
             String hint = path + " " + a.text();
             var m = RELEVANT_PAGE.matcher(hint);
