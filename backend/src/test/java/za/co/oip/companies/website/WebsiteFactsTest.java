@@ -84,6 +84,32 @@ class WebsiteFactsTest {
     }
 
     @Test
+    void readsServicesFromCardGridsAndServiceListsButNotFromOtherSections() {
+        String html = """
+                <html><body>
+                <section id="hero"><div class="stats"><div class="stat"><h3>10+ Years</h3></div><div class="stat"><h3>200+ Projects</h3></div>
+                  <div class="stat"><h3>50+ People</h3></div></div></section>
+                <section id="it"><div class="section-label">Information Technology</div><h2>Software is our niche.</h2>
+                  <div class="card-grid">
+                    <div class="card"><h3>Web Applications</h3><p>TEST DATA</p></div>
+                    <div class="card"><h3>API Design &amp; Integration</h3><p>TEST DATA</p></div>
+                    <div class="card"><h3>Cloud Migration</h3><p>TEST DATA</p></div>
+                  </div></section>
+                <section id="approach"><h2>Our approach</h2><div class="steps">
+                  <div class="step"><h4>Requirements</h4></div><div class="step"><h4>Design</h4></div><div class="step"><h4>Maintenance</h4></div>
+                </div></section>
+                <section id="team"><div class="people"><div class="p"><h4>Jane Test</h4></div><div class="p"><h4>John Test</h4></div>
+                  <div class="p"><h4>Sam Test</h4></div></div></section>
+                <div><h2>Our Services</h2><ul><li>Road maintenance</li><li>Cloud migration</li><li>Plant hire</li></ul></div>
+                </body></html>""";
+        List<Suggestion> s = WebsiteFacts.extract(List.of(page("https://kloofnek.test/", html)), JsonMapper.builder().build());
+        assertThat(s).filteredOn(x -> x.field().equals("services")).extracting(Suggestion::value)
+                .containsExactly("Web Applications", "API Design & Integration", "Cloud Migration", "Road maintenance", "Plant hire");
+        assertThat(s).filteredOn(x -> x.value().equals("Web Applications")).first()
+                .satisfies(x -> assertThat(x.evidence()).contains("Information Technology"));
+    }
+
+    @Test
     void structuredDataWinsAndAnEmptyPageSuggestsNothing() {
         String ld = """
                 <html><head><title>Home</title><script type="application/ld+json">

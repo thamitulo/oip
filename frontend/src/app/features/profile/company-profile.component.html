@@ -94,7 +94,10 @@
         <mat-form-field appearance="outline"><mat-label>Compensation Fund (COIDA) number</mat-label><input matInput formControlName="compensationFundNumber" />
           @if (form.controls.compensationFundNumber.invalid) { <mat-error>Letters, digits, '/' and '-' only</mat-error> }</mat-form-field>
         <mat-form-field appearance="outline"><mat-label>CIDB CRS (contractor registration) number</mat-label><input matInput formControlName="cidbCrsNumber" />
-          @if (form.controls.cidbCrsNumber.invalid) { <mat-error>Letters, digits, '/' and '-' only</mat-error> }</mat-form-field>
+          @if (form.controls.cidbCrsNumber.invalid) { <mat-error>Letters, digits, '/' and '-' only</mat-error> }
+          @if (form.controls.cidbCrsNumber.value) {
+            <mat-hint><a [href]="cidbRegisterUrl()" target="_blank" rel="noopener noreferrer">Look up on the CIDB register</a> to check your gradings</mat-hint>
+          }</mat-form-field>
       </div>
       <div class="fields">
         <mat-form-field appearance="outline"><mat-label>Physical address</mat-label><textarea matInput rows="2" formControlName="physicalAddress"></textarea></mat-form-field>
