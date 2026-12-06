@@ -100,7 +100,10 @@ Summary cards include `urgency` (`CLOSING_TODAY`, `URGENT` ≤3 days, `SOON` ≤
 Opportunity responses include `submissionMethod` (`ELECTRONIC`, `PHYSICAL`, `ELECTRONIC_OR_PHYSICAL`,
 `NOT_SPECIFIED`); detail includes `submission {method, channel, address, twoEnvelope, provenance, evidence}`,
 `briefingAt`, `briefingVenue`, `specialConditions`, `miningEvidence`. List filters add `submissionMethod` and
-`compulsoryBriefing`.
+`compulsoryBriefing`; `minDaysToClose` / `maxDaysToClose` (0–365, counted from today in SAST; opportunities without a
+closing date are excluded when set); `briefing` = `ANY_BRIEFING`, `NO_BRIEFING`, `COMPULSORY`, `COMPULSORY_UPCOMING`,
+`COMPULSORY_PASSED` or `NO_COMPULSORY`. Summaries include `briefingAt` and `compulsoryBriefingPassed` (a compulsory
+briefing whose date has passed, so bidders who did not attend are usually disqualified).
 
 ## Matching and AI
 

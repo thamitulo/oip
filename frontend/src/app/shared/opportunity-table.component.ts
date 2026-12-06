@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -30,7 +31,7 @@ interface ViewRow {
  */
 @Component({
   selector: 'app-opportunity-table',
-  imports: [RouterLink, MatIconModule, MatTooltipModule, LabelPipe],
+  imports: [DatePipe, RouterLink, MatIconModule, MatTooltipModule, LabelPipe],
   template: `
     <div class="table-wrap">
       <table class="otable" [class.compact]="compact()">
@@ -73,7 +74,12 @@ interface ViewRow {
                 </div>
                 @if (r.o.briefingCompulsory || r.o.miningRelated || r.o.sector === 'MINING' || !r.o.sourceVerified) {
                   <div class="flags">
-                    @if (r.o.briefingCompulsory) { <span class="pill danger"><mat-icon>groups</mat-icon>Compulsory briefing</span> }
+                    @if (r.o.compulsoryBriefingPassed) {
+                      <span class="pill danger" matTooltip="The compulsory briefing has already taken place: bids from companies that did not attend are usually disqualified">
+                        <mat-icon>event_busy</mat-icon>Compulsory briefing passed{{ r.o.briefingAt ? ' · ' + (r.o.briefingAt | date: 'd MMM' : '+0200') : '' }}</span>
+                    } @else if (r.o.briefingCompulsory) {
+                      <span class="pill warn"><mat-icon>groups</mat-icon>Compulsory briefing{{ r.o.briefingAt ? ' · ' + (r.o.briefingAt | date: 'd MMM HH:mm' : '+0200') : '' }}</span>
+                    }
                     @if (r.o.sector === 'MINING') { <span class="pill brand"><mat-icon>landscape</mat-icon>Mining company</span> }
                     @else if (r.o.miningRelated) { <span class="pill brand"><mat-icon>landscape</mat-icon>Mining-related</span> }
                     @if (!r.o.sourceVerified) { <span class="pill warn">Unverified source</span> }

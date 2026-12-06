@@ -56,7 +56,7 @@ public class OpportunityQueryService {
                    o.first_discovered_at, o.source_id, s.name as source_name, s.integration_status,
                    s.last_verified_at, o.source_url,
                    (select count(*) from opportunity_documents d where d.opportunity_id = o.id and d.removed_at is null) as document_count,
-                   o.submission_method, o.mining_related, o.briefing_compulsory
+                   o.submission_method, o.mining_related, o.briefing_compulsory, o.briefing_at
             """;
     private static final String FROM = """
             from opportunities o
@@ -89,6 +89,15 @@ public class OpportunityQueryService {
     public enum SortOrder { CLOSING_SOONEST, NEWEST, RELEVANCE, PUBLISHED }
 
     /**
+     * Briefing session filter. "Has a briefing": a date, a compulsory flag or briefing details are published.
+     * Passed: a compulsory briefing whose date and time are before now (the bidder can no longer attend it).
+     */
+    public enum BriefingFilter { ANY_BRIEFING, NO_BRIEFING, COMPULSORY, COMPULSORY_UPCOMING, COMPULSORY_PASSED, NO_COMPULSORY }
+
+    private static final String HAS_BRIEFING =
+            "(o.briefing_at is not null or coalesce(o.briefing_compulsory, false) or nullif(trim(o.briefing_details), '') is not null)";
+
+    /**
      * Catalogue filters. {@code activeOnly} (the default) shows opportunities that are open or of unknown
      * status and have not passed their closing date.
      */
@@ -96,7 +105,19 @@ public class OpportunityQueryService {
                          ProcurementCategory procurementCategory, String province, String locality,
                          OpportunityStatus status, Boolean activeOnly, LocalDate closingFrom, LocalDate closingTo,
                          LocalDate publishedFrom, LocalDate publishedTo, UUID sourceId, Boolean includeDuplicates,
-                         SortOrder sort, za.co.oip.opportunities.domain.OpportunityEnums.SubmissionMethod submissionMethod, Boolean compulsoryBriefing) {
+                         SortOrder sort, za.co.oip.opportunities.domain.OpportunityEnums.SubmissionMethod submissionMethod, Boolean compulsoryBriefing,
+                         Integer minDaysToClose, Integer maxDaysToClose, BriefingFilter briefing) {
+
+        /** Filter without the days-to-closing and briefing-session criteria. */
+        public Filter(String q, UUID organisationId, Sector sector, EventType eventType,
+                      ProcurementCategory procurementCategory, String province, String locality,
+                      OpportunityStatus status, Boolean activeOnly, LocalDate closingFrom, LocalDate closingTo,
+                      LocalDate publishedFrom, LocalDate publishedTo, UUID sourceId, Boolean includeDuplicates,
+                      SortOrder sort, za.co.oip.opportunities.domain.OpportunityEnums.SubmissionMethod submissionMethod, Boolean compulsoryBriefing) {
+            this(q, organisationId, sector, eventType, procurementCategory, province, locality, status, activeOnly,
+                    closingFrom, closingTo, publishedFrom, publishedTo, sourceId, includeDuplicates, sort, submissionMethod,
+                    compulsoryBriefing, null, null, null);
+        }
 
         /** Filter without the submission/briefing criteria. */
         public Filter(String q, UUID organisationId, Sector sector, EventType eventType,
@@ -143,6 +164,25 @@ public class OpportunityQueryService {
         }
         if (f.compulsoryBriefing() != null) {
             where.add(f.compulsoryBriefing() ? "o.briefing_compulsory = true" : "coalesce(o.briefing_compulsory, false) = false");
+        }
+        if (f.briefing() != null) {
+            where.add(switch (f.briefing()) {
+                case ANY_BRIEFING -> HAS_BRIEFING;
+                case NO_BRIEFING -> "not " + HAS_BRIEFING;
+                case COMPULSORY -> "o.briefing_compulsory = true";
+                case COMPULSORY_UPCOMING -> "o.briefing_compulsory = true and o.briefing_at >= :now";
+                case COMPULSORY_PASSED -> "o.briefing_compulsory = true and o.briefing_at < :now";
+                case NO_COMPULSORY -> "coalesce(o.briefing_compulsory, false) = false";
+            });
+        }
+        // Days to closing count from today in South Africa; without a closing date the time left is unknown.
+        if (f.minDaysToClose() != null) {
+            where.add("o.closing_date >= :minClosing");
+            p.addValue("minClosing", todaySa.plusDays(f.minDaysToClose()));
+        }
+        if (f.maxDaysToClose() != null) {
+            where.add("o.closing_date <= :maxClosing");
+            p.addValue("maxClosing", todaySa.plusDays(f.maxDaysToClose()));
         }
         if (f.eventType() != null) {
             where.add("o.event_type = :eventType");
@@ -288,7 +328,8 @@ public class OpportunityQueryService {
         return LocalDate.now(clock.withZone(ParsingSupport.SOUTH_AFRICA));
     }
 
-    private static RowMapper<OpportunitySummaryDto> summaryMapper(LocalDate today) {
+    private RowMapper<OpportunitySummaryDto> summaryMapper(LocalDate today) {
+        Instant now = clock.instant();
         return (ResultSet rs, int i) -> {
             LocalDate closingDate = rs.getObject("closing_date", LocalDate.class);
             Long days = closingDate == null ? null : ChronoUnit.DAYS.between(today, closingDate);
@@ -306,8 +347,14 @@ public class OpportunityQueryService {
                     VERIFIED_SOURCE_STATUSES.contains(rs.getString("integration_status")) && rs.getTimestamp("last_verified_at") != null,
                     rs.getString("source_url"), rs.getInt("document_count"),
                     za.co.oip.opportunities.domain.OpportunityEnums.SubmissionMethod.valueOf(rs.getString("submission_method")),
-                    rs.getBoolean("mining_related"), (Boolean) rs.getObject("briefing_compulsory"));
+                    rs.getBoolean("mining_related"), (Boolean) rs.getObject("briefing_compulsory"),
+                    instant(rs, "briefing_at"), briefingPassed((Boolean) rs.getObject("briefing_compulsory"), instant(rs, "briefing_at"), now));
         };
+    }
+
+    /** A compulsory briefing that has already taken place: a bidder who missed it is usually disqualified. */
+    static boolean briefingPassed(Boolean compulsory, Instant briefingAt, Instant now) {
+        return Boolean.TRUE.equals(compulsory) && briefingAt != null && briefingAt.isBefore(now);
     }
 
     /** CLOSED, CLOSING_TODAY, URGENT (≤3 days), SOON (≤7 days), OPEN or UNKNOWN (no closing date). */

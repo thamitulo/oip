@@ -53,8 +53,12 @@
       </div>
       <div class="fact">
         <div class="label">Briefing</div>
-        @if (d.briefingDetails) {
+        @if (d.briefingDetails || d.briefingAt || d.briefingCompulsory) {
           <div class="value">@if (d.briefingCompulsory) { <span class="pill danger">Compulsory</span> } @else { Optional }</div>
+          @if (briefingPassed()) {
+            <div class="sub" style="color: var(--danger, #b3261e)"><strong>This compulsory briefing has already taken place.</strong>
+              Bids from companies that did not attend are usually disqualified.</div>
+          }
           @if (briefing()) { <div class="sub">{{ briefing() }}</div> }
           @if (d.briefingVenue) { <div class="sub">{{ d.briefingVenue }}</div> }
         } @else { <div class="value muted">None stated</div> }
