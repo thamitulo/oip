@@ -10,6 +10,55 @@
 
   <form [formGroup]="form" (ngSubmit)="save()" class="stack">
     <section class="card">
+      <h2>Your website</h2>
+      @if (canEdit) {
+        <p class="muted small" style="margin-top:0">Enter your website and we'll read it for details we can fill in for you. You choose what to use, and nothing is saved until you save the profile.</p>
+      }
+      <div class="website-row">
+        <mat-form-field appearance="outline" class="website-field"><mat-label>Website</mat-label>
+          <input matInput formControlName="website" placeholder="https://www.example.co.za" (keydown.enter)="$event.preventDefault(); readWebsite()" />
+          @if (form.controls.website.hasError('pattern')) { <mat-error>Must start with http:// or https://</mat-error> }</mat-form-field>
+        @if (canEdit) {
+          <button mat-stroked-button type="button" (click)="readWebsite()" [disabled]="reading()">
+            <mat-icon>travel_explore</mat-icon> {{ reading() ? 'Reading your website…' : 'Fill from website' }}</button>
+        }
+      </div>
+      @if (reading()) { <mat-progress-bar mode="indeterminate" /> <p class="muted small">This can take up to a minute: pages are read politely, one at a time.</p> }
+      @if (websiteError()) { <div class="error-banner" role="alert">{{ websiteError() }}</div> }
+
+      @if (website(); as w) {
+        <div class="suggestions" aria-live="polite">
+          @if (review().length) {
+            <p class="small" style="margin-top:0">Found {{ review().length }} value{{ review().length === 1 ? '' : 's' }} on {{ w.pagesRead.length }} page{{ w.pagesRead.length === 1 ? '' : 's' }}. Ticked values will be added to the form; unticked values are left out.</p>
+            <ul class="suggestion-list">
+              @for (r of review(); track $index) {
+                <li>
+                  <mat-checkbox [checked]="r.selected" (change)="toggle(r, $event.checked)">
+                    <span class="s-field">{{ fieldLabels[r.field] }}</span>
+                    <span class="s-value">{{ r.field === 'province' || r.field === 'bbbeeLevel' || r.field === 'operatingRegions' ? (r.value | label) : r.value }}</span>
+                    @if (r.source === 'AI') { <span class="chip-ai" title="Interpreted by AI from your website; check it">AI</span> }
+                  </mat-checkbox>
+                  <div class="s-evidence muted small">
+                    @if (r.current) { <span class="s-current">Now: {{ r.current }}. </span> }
+                    “{{ r.evidence }}” · <a [href]="r.sourceUrl" target="_blank" rel="noopener noreferrer">source</a>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+          @for (n of w.notes; track $index) { <p class="muted small">{{ n }}</p> }
+          <div class="row-actions">
+            <button mat-button type="button" (click)="dismissSuggestions()">Dismiss</button>
+            @if (review().length) {
+              <button mat-flat-button color="primary" type="button" (click)="applySuggestions()" [disabled]="!selectedCount()">
+                Add {{ selectedCount() }} to the form</button>
+            }
+          </div>
+        </div>
+      }
+    </section>
+
+    <section class="card">
       <h2>Company information</h2>
       <div class="fields">
         <mat-form-field appearance="outline"><mat-label>Legal name</mat-label><input matInput formControlName="legalName" required />
@@ -19,8 +68,6 @@
           @if (form.controls.registrationNumber.hasError('pattern')) { <mat-error>Format: 2014/123456/07</mat-error> }</mat-form-field>
         <mat-form-field appearance="outline"><mat-label>VAT number</mat-label><input matInput formControlName="vatNumber" placeholder="4123456789" />
           @if (form.controls.vatNumber.hasError('pattern')) { <mat-error>10 digits starting with 4</mat-error> }</mat-form-field>
-        <mat-form-field appearance="outline"><mat-label>Website</mat-label><input matInput formControlName="website" placeholder="https://" />
-          @if (form.controls.website.hasError('pattern')) { <mat-error>Must start with http:// or https://</mat-error> }</mat-form-field>
         <mat-form-field appearance="outline"><mat-label>Province</mat-label>
           <mat-select formControlName="province"><mat-option [value]="null">—</mat-option>
             @for (p of provinces; track p.code) { <mat-option [value]="p.code">{{ p.label }}</mat-option> }</mat-select></mat-form-field>

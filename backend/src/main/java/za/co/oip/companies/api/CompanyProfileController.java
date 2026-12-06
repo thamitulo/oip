@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 import za.co.oip.companies.CompanyDocumentService;
 import za.co.oip.companies.CompanyDocumentService.CompanyDocumentDto;
 import za.co.oip.companies.CompanyProfileService;
+import za.co.oip.companies.website.WebsiteProfileService;
+import za.co.oip.companies.website.WebsiteSuggestions;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -36,10 +38,24 @@ public class CompanyProfileController {
 
     private final CompanyProfileService service;
     private final CompanyDocumentService documentService;
+    private final WebsiteProfileService websiteService;
 
-    public CompanyProfileController(CompanyProfileService service, CompanyDocumentService documentService) {
+    public CompanyProfileController(CompanyProfileService service, CompanyDocumentService documentService,
+                                    WebsiteProfileService websiteService) {
         this.service = service;
         this.documentService = documentService;
+        this.websiteService = websiteService;
+    }
+
+    public record WebsiteRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 500) String website) {
+    }
+
+    @Operation(summary = "Read the company's website and suggest profile values (nothing is saved; the user reviews them)")
+    @PostMapping("/profile/website-suggestions")
+    @PreAuthorize("hasAuthority('COMPANY_PROFILE_EDIT')")
+    public WebsiteSuggestions websiteSuggestions(@Valid @RequestBody WebsiteRequest request) {
+        var user = CurrentUser.require();
+        return websiteService.suggest(user.tenantId(), user.userId(), request.website());
     }
 
     @Operation(summary = "Upload a company document (PDF, Word, Excel, CSV, text; max 25 MB)")

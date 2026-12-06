@@ -74,6 +74,24 @@ Single calls with structured output (schema-validated records):
   quoted evidence, summary, confidence → `ai_classification_results`, plus `opportunity_categories` and
   `opportunity_requirements` with provenance `AI` (previous AI rows replaced; source/document rows untouched).
 
+## Profile from the company's website (`companies/website/WebsiteProfileService`)
+
+`POST /companies/profile/website-suggestions` reads the company's own site and returns suggested profile values, each
+with the text it came from and a link to the page. Nothing is saved: the user ticks what to use on the profile page,
+and the values go into the form for review before they save.
+
+- **Pages:** the home page plus up to 4 same-site pages that look relevant (contact, about, services, B-BBEE …), fetched
+  with the crawler's `PoliteHttpClient` (robots.txt, honest user agent, 30 requests/minute per host, no private
+  addresses, 3 MB per page). 3 reads per tenant per minute.
+- **Read directly (`source: WEBSITE`, `WebsiteFacts`):** schema.org structured data, `mailto:`/`tel:` links (the
+  site's own mailbox preferred), labelled addresses ("Office", "Head Office", "Postal address"), CIPC registration,
+  VAT and CSD numbers, CIDB gradings, B-BBEE level, ISO certifications, "(Pty) Ltd" legal names, page title and
+  description; city and province from the address.
+- **AI (`source: AI`, only when AI is available):** industries, services, products, operating regions, a description,
+  and names or addresses not found directly. Every value must quote the pages; a quote that is not on the pages is
+  dropped. Values read directly take precedence. Audited as `WEBSITE_IMPORT` and counted against the per-tenant daily
+  AI limit; without AI, or past the limit, only directly read values are returned.
+
 ## Audit and cost control
 
 `ai_processing_audit` records tenant, user, feature, provider, model, prompt version, status

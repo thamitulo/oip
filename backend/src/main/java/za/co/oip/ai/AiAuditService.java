@@ -15,7 +15,7 @@ import java.util.UUID;
 @Service
 public class AiAuditService {
 
-    public enum Feature { ASSISTANT, CLASSIFICATION, MATCH_EXPLANATION }
+    public enum Feature { ASSISTANT, CLASSIFICATION, MATCH_EXPLANATION, WEBSITE_IMPORT }
 
     public enum Status { SUCCEEDED, FAILED, REFUSED, LIMITED }
 

@@ -20,6 +20,9 @@ Live catalogue (2026-11-12): 2,096 active opportunities, 18 mining-related. Subm
 - [x] Refresh token in an httpOnly `SameSite=Strict` cookie; access token kept in memory only
 - [x] Tenants, roles/permissions, member management with role-hierarchy rules
 - [x] Company profile (all spec fields; claims carry verification status; users cannot self-verify)
+- [x] Fill the profile from the company website (2026-12-06): registration, VAT and CSD numbers, CIDB grading, B-BBEE
+      level, contacts, address, ISO certifications read directly; services, industries and products by AI when it is
+      configured. Each value shows its evidence; the user picks what to add before saving (AI_MATCHING.md)
 - [x] Company document upload with text extraction
 - [x] OpenAPI/Swagger, tenant isolation tests
 - [x] Team invitations by e-mail (people set their own password), password reset ("Forgot password"),

@@ -35,6 +35,7 @@ Base path `/api/v1`. Interactive documentation: `/swagger-ui.html`; machine-read
 |---|---|---|
 | GET/PUT | `/tenants/current` | PUT needs `TENANT_MANAGE`: `{name, timezone}` |
 | GET/PUT | `/companies/profile` | PUT needs `COMPANY_PROFILE_EDIT`; full replacement. `VERIFIED` cannot be self-assigned |
+| POST | `/companies/profile/website-suggestions` | `COMPANY_PROFILE_EDIT`. `{website}` → `{website, pagesRead, suggestions: [{field, value, evidence, sourceUrl, source: WEBSITE\|AI}], aiUsed, notes}`. Saves nothing. 422 when the site cannot be read (robots.txt, refused, not a website); 429 after 3 reads a minute (AI_MATCHING.md) |
 | GET | `/companies/capabilities` | Declared capabilities |
 | GET/POST | `/companies/profile/directors` | `COMPANY_PROFILE_EDIT` only. Any number per company. `{fullName, role, idType, idNumber, incomeTaxNumber, shareholdingPercentage, inServiceOfState}`; responses carry `idNumberMasked` only |
 | PUT/DELETE | `/companies/profile/directors/{id}` | On PUT, `idNumber: null` keeps the stored number and `""` removes it. SA ID numbers are Luhn-checked (422) |
