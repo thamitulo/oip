@@ -12,7 +12,7 @@ import { ActivatedRoute } from '@angular/router';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { LabelPipe } from '../../core/format';
-import { CompanyProfile, PROVINCES } from '../../core/models';
+import { CompanyProfile, PROVINCES, WebsiteSuggestion, WebsiteSuggestions } from '../../core/models';
 import { ChipListInputComponent } from '../../shared/chip-list-input.component';
 import { CompanyDocumentsComponent } from './company-documents.component';
 import { DirectorsComponent } from './directors.component';
@@ -25,6 +25,16 @@ import { DirectorsComponent } from './directors.component';
   styles: `
     .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 16px; }
     .sub { border: 1px solid var(--oip-border); border-radius: 8px; padding: 12px 12px 0; margin-bottom: 10px; }
+    .website-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+    .website-field { flex: 1 1 320px; }
+    .website-row button { margin-top: 10px; }
+    .suggestions { border: 1px solid var(--oip-border); border-radius: 8px; padding: 12px; margin-top: 8px; }
+    .suggestion-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+    .s-field { font-weight: 500; margin-right: 8px; }
+    .s-evidence { margin: 0 0 4px 40px; overflow-wrap: anywhere; }
+    .s-current { color: var(--oip-warn, #b45309); }
+    .chip-ai { margin-left: 8px; font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px solid currentColor; }
+    .row-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
     .actions { position: sticky; bottom: 0; background: var(--oip-bg); padding: 12px 0; display: flex; gap: 8px; justify-content: flex-end; }
   `,
 })
@@ -39,6 +49,13 @@ export class CompanyProfileComponent {
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+
+  // Suggestions read from the company's website, reviewed before they are put in the form.
+  protected readonly reading = signal(false);
+  protected readonly websiteError = signal<string | null>(null);
+  protected readonly website = signal<WebsiteSuggestions | null>(null);
+  protected readonly review = signal<ReviewRow[]>([]);
+  protected readonly fieldLabels = FIELD_LABELS;
 
   // Simple lists edited as chips
   protected readonly industries = signal<string[]>([]);
@@ -112,6 +129,84 @@ export class CompanyProfileComponent {
     }));
   }
 
+  protected readWebsite(): void {
+    const address = (this.form.controls.website.value ?? '').trim();
+    if (!address) {
+      this.websiteError.set('Enter your website address first, e.g. www.example.co.za');
+      return;
+    }
+    this.reading.set(true);
+    this.websiteError.set(null);
+    this.website.set(null);
+    this.api.websiteSuggestions(address).subscribe({
+      next: (w) => {
+        this.website.set(w);
+        this.review.set(w.suggestions.filter((x) => x.field in FIELD_LABELS).map((x) => this.reviewRow(x)));
+        this.reading.set(false);
+      },
+      error: (e) => { this.websiteError.set(errorMessage(e)); this.reading.set(false); },
+    });
+  }
+
+  /** Pre-selects a value when the field is empty or the list lacks it; shows what it would replace. */
+  private reviewRow(x: WebsiteSuggestion): ReviewRow {
+    const list = this.currentList(x.field);
+    if (list) {
+      const present = list.some((v) => v.toLowerCase() === x.value.toLowerCase());
+      return { ...x, selected: !present, current: present ? 'Already listed' : null };
+    }
+    const current = (this.form.get(x.field)?.value ?? '') as string;
+    const same = String(current).trim().toLowerCase() === x.value.trim().toLowerCase();
+    return { ...x, selected: !current, current: current && !same ? String(current) : same ? 'Already set' : null };
+  }
+
+  private currentList(field: string): string[] | null {
+    switch (field) {
+      case 'industries': return this.industries();
+      case 'services': return this.services();
+      case 'products': return this.products();
+      case 'operatingRegions': return this.form.controls.operatingRegions.value ?? [];
+      case 'certifications': return this.certifications.getRawValue().map((c) => String(c['name'] ?? ''));
+      default: return null;
+    }
+  }
+
+  protected toggle(row: ReviewRow, selected: boolean): void {
+    this.review.update((rows) => rows.map((r) => (r === row ? { ...r, selected } : r)));
+  }
+
+  protected selectedCount(): number {
+    return this.review().filter((r) => r.selected).length;
+  }
+
+  /** Puts the selected values in the form. They are saved only when the user saves the profile. */
+  protected applySuggestions(): void {
+    const rows = this.review().filter((r) => r.selected);
+    for (const r of rows) {
+      switch (r.field) {
+        case 'industries': this.industries.update((l) => addUnique(l, r.value)); break;
+        case 'services': this.services.update((l) => addUnique(l, r.value)); break;
+        case 'products': this.products.update((l) => addUnique(l, r.value)); break;
+        case 'operatingRegions':
+          this.form.controls.operatingRegions.setValue(addUnique(this.form.controls.operatingRegions.value ?? [], r.value));
+          break;
+        case 'certifications':
+          if (!this.currentList('certifications')!.some((n) => n.toLowerCase() === r.value.toLowerCase())) this.addCertification({ name: r.value });
+          break;
+        default: this.form.get(r.field)?.setValue(r.value);
+      }
+    }
+    this.form.markAsDirty();
+    this.form.markAllAsTouched();
+    this.dismissSuggestions();
+    this.snack.open(`${rows.length} value${rows.length === 1 ? '' : 's'} added from your website. Check them, then save.`, 'OK', { duration: 6000 });
+  }
+
+  protected dismissSuggestions(): void {
+    this.website.set(null);
+    this.review.set([]);
+  }
+
   protected save(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -149,6 +244,22 @@ export class CompanyProfileComponent {
     if (!this.canEdit) this.form.disable();
     this.form.markAsPristine();
   }
+}
+
+type ReviewRow = WebsiteSuggestion & { selected: boolean; current: string | null };
+
+/** Profile fields a website suggestion can fill, with the label shown in the review list. */
+const FIELD_LABELS: Record<string, string> = {
+  legalName: 'Legal name', tradingName: 'Trading name', registrationNumber: 'Registration number', vatNumber: 'VAT number',
+  description: 'Description', province: 'Province', city: 'City', physicalAddress: 'Physical address',
+  postalAddress: 'Postal address', contactName: 'Contact name', contactEmail: 'Contact e-mail', contactPhone: 'Contact phone',
+  csdSupplierNumber: 'CSD supplier number', bbbeeLevel: 'B-BBEE level', cidbGrading: 'CIDB grading',
+  industries: 'Industry', services: 'Service', products: 'Product', operatingRegions: 'Operating region',
+  certifications: 'Certification',
+};
+
+function addUnique(list: string[], value: string): string[] {
+  return list.some((v) => v.toLowerCase() === value.toLowerCase()) ? list : [...list, value];
 }
 
 /** UIF, Compensation Fund and CRS numbers: letters, digits, spaces, '/' and '-'. */

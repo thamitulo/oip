@@ -229,6 +229,22 @@ export interface OrganisationDetail {
 
 export type VerificationStatus = 'SELF_DECLARED' | 'DOCUMENT_PROVIDED' | 'VERIFIED' | 'EXPIRED';
 
+/** Values read from a company's website, for the user to review (see WebsiteSuggestions on the server). */
+export interface WebsiteSuggestion {
+  field: string;
+  value: string;
+  evidence: string;
+  sourceUrl: string;
+  source: 'WEBSITE' | 'AI';
+}
+export interface WebsiteSuggestions {
+  website: string;
+  pagesRead: string[];
+  suggestions: WebsiteSuggestion[];
+  aiUsed: boolean;
+  notes: string[];
+}
+
 export interface CompanyProfile {
   id?: string;
   updatedAt?: string;

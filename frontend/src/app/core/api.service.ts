@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import {
   AiSettings, AiStatus, AppNotification, AssistantMessage, AssistantReply, CompanyDocument, Conversation, Match,
   MatchSettings, NotificationPreferences, PipelineDetail, PipelineItem, Recommended, Requirement, Stage, Task,
-  AddMemberResult, TokenInfo, OrganisationRequest, ChannelRequest, MiningOperationRequest, SupplierPlatformSummary, ChangeEvent, CompanyProfile, CrawlError, CrawlRun, CrawlRunDetail, Dashboard, DryRunResult, Member,
+  AddMemberResult, TokenInfo, OrganisationRequest, ChannelRequest, MiningOperationRequest, SupplierPlatformSummary, ChangeEvent, CompanyProfile, WebsiteSuggestions, CrawlError, CrawlRun, CrawlRunDetail, Dashboard, DryRunResult, Member,
   OpportunityDetail, OpportunityQuery, OpportunitySummary, OrganisationDetail, OrganisationSummary, Page,
   Problem, Sector, Source, SourceHealth, Director, DirectorRequest, Fillable, FormFill, Placement, BidDocument,
 } from './models';
@@ -72,6 +72,10 @@ export class ApiService {
   }
   saveProfile(profile: CompanyProfile): Observable<CompanyProfile> {
     return this.http.put<CompanyProfile>('/api/v1/companies/profile', profile);
+  }
+  /** Reads the company's website and suggests profile values; nothing is saved. */
+  websiteSuggestions(website: string): Observable<WebsiteSuggestions> {
+    return this.http.post<WebsiteSuggestions>('/api/v1/companies/profile/website-suggestions', { website });
   }
   members(): Observable<Member[]> {
     return this.http.get<Member[]>('/api/v1/users');
