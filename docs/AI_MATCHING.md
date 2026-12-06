@@ -86,8 +86,10 @@ and the values go into the form for review before they save.
 - **Read directly (`source: WEBSITE`, `WebsiteFacts`):** schema.org structured data, `mailto:`/`tel:` links (the
   site's own mailbox preferred), labelled addresses ("Office", "Head Office", "Postal address"), CIPC registration,
   VAT and CSD numbers, CIDB gradings, B-BBEE level, ISO certifications, "(Pty) Ltd" legal names, page title and
-  description; city and province from the address.
-- **AI (`source: AI`, only when AI is available):** industries, services, products, operating regions, a description,
+  description; city and province from the address. Services: the headings of a group of 3 or more alike cards, or the
+  items of a list under a heading such as "Our services" (up to 60), skipping sections about the process, team,
+  clients, products, contact details or figures.
+- **AI (`source: AI`, only when AI is available):** industries, further services, products, operating regions, a description,
   and names or addresses not found directly. Every value must quote the pages; a quote that is not on the pages is
   dropped. Values read directly take precedence. Audited as `WEBSITE_IMPORT` and counted against the per-tenant daily
   AI limit; without AI, or past the limit, only directly read values are returned.

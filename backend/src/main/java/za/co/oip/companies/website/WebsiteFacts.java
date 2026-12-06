@@ -57,6 +57,16 @@ final class WebsiteFacts {
     private static final List<String> PREFERRED_MAILBOXES = List.of("info", "tenders", "tender", "sales", "enquiries", "enquiry", "admin", "contact", "office");
     private static final Set<String> LEADING_NOISE = Set.of("©", "(c)", "copyright", "all", "rights", "reserved", "-", "–", "—", "|", "by", "welcome", "to");
 
+    /** Sites with several service areas list 40 or more; the profile takes 200. */
+    private static final int MAX_SERVICES = 60;
+    private static final Pattern SERVICES_HEADING = Pattern.compile(
+            "(?i)\\b(services|what we do|what we offer|our expertise|capabilities|solutions|specialis(e|ing) in|areas of expertise)\\b");
+    /** Sections whose cards are not services: steps, values, people, clients, products, contact details, figures. */
+    private static final Pattern NOT_SERVICES = Pattern.compile(
+            "(?i)\\b(approach|process(es)?|how-?we-?work|methodolog(y|ies)|values|team|people|leadership|testimonials?|clients?|"
+                    + "partners?|contact|news|blog|faq|pricing|products?|tech|stack|stats|figures|careers|vacanc(y|ies)|why|"
+                    + "benefits?|features?|awards?|gallery|footer)\\b"); // whole words: "Information Technology" is not "tech"
+
     private final JsonMapper json;
     private final Map<String, Suggestion> single = new LinkedHashMap<>();
     private final Map<String, Suggestion> listed = new LinkedHashMap<>();
@@ -77,6 +87,7 @@ final class WebsiteFacts {
         for (Page p : pages) f.labelledValues(p);
         for (Page p : pages) f.patterns(p);
         for (Page p : pages) f.meta(p);
+        for (Page p : pages) f.services(p);
         f.deriveLocation();
         List<Suggestion> out = new ArrayList<>(f.single.values());
         out.addAll(f.listed.values());
@@ -276,6 +287,86 @@ final class WebsiteFacts {
                 return;
             }
         }
+    }
+
+    // --- services: card grids and lists in the services parts of a page ---
+
+    /**
+     * Services the site lists: the headings of a group of at least three alike cards (same tag and class, one short
+     * heading each), or the items of a short list under a heading such as "Our services". Groups inside sections about
+     * the process, team, clients, products, contact details and the like are skipped.
+     */
+    private void services(Page p) {
+        if (p.doc().body() == null) return;
+        for (Element group : p.doc().body().getAllElements()) {
+            if (countServices() >= MAX_SERVICES) return;
+            List<Element> cards = group.children();
+            if (cards.size() < 3 || !alike(cards)) continue;
+            List<String> names = new ArrayList<>();
+            for (Element card : cards) {
+                var headings = card.select("h2, h3, h4, h5");
+                String name = headings.size() == 1 ? headings.first().text().trim() : null;
+                if (!isServiceName(name)) {
+                    names = null;
+                    break;
+                }
+                names.add(name);
+            }
+            if (names == null || NOT_SERVICES.matcher(context(group)).find()) continue;
+            String where = sectionTitle(group);
+            for (String n : names) addService(n, "Listed on the page" + (where == null ? "" : " under \"" + where + "\""), p);
+        }
+        for (Element heading : p.doc().body().select("h1, h2, h3, h4")) {
+            if (!SERVICES_HEADING.matcher(heading.text()).find() || NOT_SERVICES.matcher(heading.text()).find()) continue;
+            Element list = heading.nextElementSibling();
+            if (list == null || !list.is("ul, ol")) continue;
+            List<String> items = list.children().stream().map(li -> li.text().trim()).toList();
+            if (items.size() < 2 || !items.stream().allMatch(WebsiteFacts::isServiceName)) continue;
+            for (String n : items) addService(n, "Listed under \"" + heading.text().trim() + "\"", p);
+        }
+    }
+
+    private static boolean alike(List<Element> cards) {
+        String tag = cards.getFirst().tagName();
+        String cls = cards.getFirst().className();
+        return cards.stream().allMatch(c -> c.tagName().equals(tag) && c.className().equals(cls));
+    }
+
+    /** A short name, not a figure ("10+ years") or a sentence. */
+    private static boolean isServiceName(String name) {
+        return name != null && name.length() >= 3 && name.length() <= 60 && !Character.isDigit(name.charAt(0))
+                && name.chars().anyMatch(Character::isLetter) && !name.endsWith(".") && name.split("\\s+").length <= 7;
+    }
+
+    /** Ids, classes and headings of the group and its enclosing elements, to tell what the section is about. */
+    private static String context(Element group) {
+        StringBuilder sb = new StringBuilder();
+        for (Element e = group; e != null && !e.tagName().equals("body"); e = e.parent()) {
+            sb.append(' ').append(e.id()).append(' ').append(e.className()).append(' ').append(e.attr("aria-label"));
+            Element label = e.selectFirst("> h1, > h2, > .section-label, > .section-heading");
+            if (label != null) sb.append(' ').append(label.text());
+            if (e.tagName().equals("section")) break;
+        }
+        return sb.toString();
+    }
+
+    private static String sectionTitle(Element group) {
+        for (Element e = group.parent(); e != null && !e.tagName().equals("body"); e = e.parent()) {
+            Element label = e.selectFirst(".section-label, h2, h1");
+            if (label != null && !label.text().isBlank() && label.text().length() <= 80) return label.text().trim();
+            if (e.tagName().equals("section")) break;
+        }
+        return null;
+    }
+
+    private void addService(String name, String evidence, Page p) {
+        if (countServices() >= MAX_SERVICES) return;
+        listed.putIfAbsent("services:" + name.toLowerCase(Locale.ROOT),
+                new Suggestion("services", name, abbreviate(evidence, 300), p.url().toString(), Source.WEBSITE));
+    }
+
+    private long countServices() {
+        return listed.values().stream().filter(s -> s.field().equals("services")).count();
     }
 
     // --- page metadata (least specific) ---

@@ -129,6 +129,12 @@ export class CompanyProfileComponent {
     }));
   }
 
+  /** CIDB's public Register of Contractors, searched for the CRS number (the user reads the grading there). */
+  protected cidbRegisterUrl(): string {
+    const crs = (this.form.controls.cidbCrsNumber.value ?? '').trim();
+    return `https://portal.cidb.org.za/RegisterOfContractors/?query=${encodeURIComponent(crs)}`;
+  }
+
   protected readWebsite(): void {
     const address = (this.form.controls.website.value ?? '').trim();
     if (!address) {
