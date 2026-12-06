@@ -27,7 +27,9 @@ public final class OpportunityDtos {
                                         String urgency, Instant publishedAt, Instant firstDiscoveredAt,
                                         UUID sourceId, String sourceName, boolean sourceVerified, String sourceUrl,
                                         int documentCount, za.co.oip.opportunities.domain.OpportunityEnums.SubmissionMethod submissionMethod,
-                                        boolean miningRelated, Boolean briefingCompulsory) {
+                                        boolean miningRelated, Boolean briefingCompulsory, Instant briefingAt,
+                                        @io.swagger.v3.oas.annotations.media.Schema(description = "A compulsory briefing whose date has passed")
+                                        boolean compulsoryBriefingPassed) {
     }
 
     /** How to submit, and where that information came from (source field, source policy, document text ...). */

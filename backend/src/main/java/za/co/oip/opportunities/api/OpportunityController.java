@@ -69,11 +69,16 @@ public class OpportunityController {
             @RequestParam(required = false) SortOrder sort,
             @RequestParam(required = false) za.co.oip.opportunities.domain.OpportunityEnums.SubmissionMethod submissionMethod,
             @RequestParam(required = false) Boolean compulsoryBriefing,
+            @io.swagger.v3.oas.annotations.Parameter(description = "Closes at least this many days from today (SAST); excludes opportunities without a closing date")
+            @RequestParam(required = false) @Min(0) @Max(365) Integer minDaysToClose,
+            @io.swagger.v3.oas.annotations.Parameter(description = "Closes at most this many days from today (SAST)")
+            @RequestParam(required = false) @Min(0) @Max(365) Integer maxDaysToClose,
+            @RequestParam(required = false) OpportunityQueryService.BriefingFilter briefing,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         Filter filter = new Filter(q, organisationId, sector, eventType, procurementCategory, province, locality, status,
                 activeOnly, closingFrom, closingTo, publishedFrom, publishedTo, sourceId, includeDuplicates, sort,
-                submissionMethod, compulsoryBriefing);
+                submissionMethod, compulsoryBriefing, minDaysToClose, maxDaysToClose, briefing);
         return service.search(filter, page, size);
     }
 

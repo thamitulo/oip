@@ -119,6 +119,35 @@ class OpportunityCatalogueIT extends IntegrationTest {
     }
 
     @Test
+    void filtersByDaysToClosingAndBriefingAndFlagsAPassedCompulsoryBriefing() throws Exception {
+        Session user = api().registerTenant("Briefing Filter Co");
+        // EOI closes in 2 days and its compulsory briefing was yesterday; RFQ closes in 40 days, briefing in 5 days.
+        jdbc.update("update opportunities set briefing_compulsory = true, briefing_at = now() - interval '1 day' where source_id = ? and event_type = 'EOI'", sourceId);
+        jdbc.update("update opportunities set briefing_compulsory = true, briefing_at = now() + interval '5 days' where source_id = ? and event_type = 'RFQ'", sourceId);
+        String base = "/api/v1/opportunities?sourceId=" + sourceId;
+
+        api().get(base + "&minDaysToClose=14", user).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].eventType").value("RFQ"));
+        api().get(base + "&maxDaysToClose=7", user).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].eventType").value("EOI"));
+        api().get(base + "&minDaysToClose=3&maxDaysToClose=30", user).andExpect(jsonPath("$.totalElements").value(0));
+
+        api().get(base + "&briefing=COMPULSORY_PASSED", user).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].eventType").value("EOI"))
+                .andExpect(jsonPath("$.content[0].compulsoryBriefingPassed").value(true))
+                .andExpect(jsonPath("$.content[0].briefingAt").isNotEmpty());
+        api().get(base + "&briefing=COMPULSORY_UPCOMING", user).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].eventType").value("RFQ"))
+                .andExpect(jsonPath("$.content[0].compulsoryBriefingPassed").value(false));
+        api().get(base + "&briefing=ANY_BRIEFING", user).andExpect(jsonPath("$.totalElements").value(2));
+        api().get(base + "&briefing=NO_BRIEFING", user).andExpect(jsonPath("$.totalElements").value(0));
+
+        jdbc.update("update opportunities set briefing_compulsory = null, briefing_at = null, briefing_details = null where source_id = ?", sourceId);
+        api().get(base + "&briefing=NO_BRIEFING", user).andExpect(jsonPath("$.totalElements").value(2));
+        api().get(base + "&minDaysToClose=400", user).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void twoTenantsSeeTheSameSingleGlobalOpportunity() throws Exception {
         Session a = api().registerTenant("Tenant One");
         Session b = api().registerTenant("Tenant Two");

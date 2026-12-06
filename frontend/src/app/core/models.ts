@@ -84,6 +84,9 @@ export interface OpportunitySummary {
   submissionMethod: SubmissionMethod;
   miningRelated: boolean;
   briefingCompulsory: boolean | null;
+  briefingAt: string | null;
+  /** A compulsory briefing whose date has passed. */
+  compulsoryBriefingPassed: boolean;
 }
 
 export interface OpportunityDocument {
@@ -127,6 +130,8 @@ export interface OpportunityDetail {
   miningEvidence: string | null;
 }
 
+export type BriefingFilter = 'ANY_BRIEFING' | 'NO_BRIEFING' | 'COMPULSORY' | 'COMPULSORY_UPCOMING' | 'COMPULSORY_PASSED' | 'NO_COMPULSORY';
+
 export interface OpportunityQuery {
   q?: string;
   sector?: Sector;
@@ -140,6 +145,10 @@ export interface OpportunityQuery {
   sort?: 'CLOSING_SOONEST' | 'NEWEST' | 'RELEVANCE' | 'PUBLISHED';
   submissionMethod?: SubmissionMethod;
   compulsoryBriefing?: boolean;
+  /** Closes at least / at most this many days from today. */
+  minDaysToClose?: number;
+  maxDaysToClose?: number;
+  briefing?: BriefingFilter;
   page?: number;
   size?: number;
 }

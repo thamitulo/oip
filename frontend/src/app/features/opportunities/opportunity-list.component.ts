@@ -13,7 +13,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { debounceTime, switchMap, tap } from 'rxjs';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { LabelPipe } from '../../core/format';
-import { CATEGORIES, EVENT_TYPES, OpportunityQuery, OpportunitySummary, PROVINCES, Sector } from '../../core/models';
+import { BriefingFilter, CATEGORIES, EVENT_TYPES, OpportunityQuery, OpportunitySummary, PROVINCES, Sector } from '../../core/models';
 import { OpportunityTableComponent } from '../../shared/opportunity-table.component';
 
 const TITLES: Record<string, { title: string; subtitle: string }> = {
@@ -68,6 +68,34 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
           </mat-select>
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Time to close</mat-label>
+          <mat-select formControlName="closesIn">
+            <mat-option [value]="null">Any</mat-option>
+            @for (d of [7, 14, 21, 31]; track d) { <mat-option [value]="'min:' + d">{{ d }}+ days left</mat-option> }
+            <mat-option value="max:7">Closing within 7 days</mat-option>
+            <mat-option value="max:14">Closing within 14 days</mat-option>
+            <mat-option value="custom">Custom…</mat-option>
+          </mat-select>
+        </mat-form-field>
+        @if (form.controls.closesIn.value === 'custom') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>At least … days left</mat-label>
+            <input matInput type="number" min="0" max="365" formControlName="minDays" />
+          </mat-form-field>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Briefing</mat-label>
+          <mat-select formControlName="briefing">
+            <mat-option [value]="null">Any</mat-option>
+            <mat-option value="NO_COMPULSORY">No compulsory briefing</mat-option>
+            <mat-option value="COMPULSORY_UPCOMING">Compulsory briefing still to come</mat-option>
+            <mat-option value="COMPULSORY">Compulsory briefing</mat-option>
+            <mat-option value="COMPULSORY_PASSED">Compulsory briefing already passed</mat-option>
+            <mat-option value="ANY_BRIEFING">Has a briefing session</mat-option>
+            <mat-option value="NO_BRIEFING">No briefing session</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Closing by</mat-label>
           <input matInput type="date" formControlName="closingTo" />
         </mat-form-field>
@@ -82,7 +110,6 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
         <div class="toolbar">
           <span class="count">{{ total().toLocaleString('en-ZA') }} result{{ total() === 1 ? '' : 's' }}</span>
           <span class="spacer"></span>
-          <mat-checkbox formControlName="noBriefing">No compulsory briefing</mat-checkbox>
           <mat-checkbox formControlName="includeClosed">Include closed</mat-checkbox>
           <button mat-button type="button" (click)="reset()"><mat-icon>restart_alt</mat-icon>Reset</button>
         </div>
@@ -140,7 +167,9 @@ export class OpportunityListComponent {
     closingTo: [null as string | null],
     sort: ['CLOSING_SOONEST'],
     submissionMethod: [null as string | null],
-    noBriefing: [false],
+    closesIn: [null as string | null],
+    minDays: [null as number | null],
+    briefing: [null as BriefingFilter | null],
     includeClosed: [false],
   });
 
@@ -156,7 +185,10 @@ export class OpportunityListComponent {
       sort: qp.get('sort') ?? 'CLOSING_SOONEST',
       includeClosed: qp.get('includeClosed') === 'true',
       submissionMethod: qp.get('submissionMethod'),
-      noBriefing: qp.get('noBriefing') === 'true',
+      closesIn: qp.get('closesIn'),
+      minDays: qp.get('minDays') ? Number(qp.get('minDays')) : null,
+      // Links saved before the briefing filter had options used noBriefing=true.
+      briefing: (qp.get('briefing') ?? (qp.get('noBriefing') === 'true' ? 'NO_COMPULSORY' : null)) as BriefingFilter | null,
     }, { emitEvent: false });
     this.page.set(Number(qp.get('page') ?? 0));
 
@@ -181,7 +213,7 @@ export class OpportunityListComponent {
   }
 
   protected reset(): void {
-    this.form.reset({ q: '', sort: 'CLOSING_SOONEST', includeClosed: false, noBriefing: false });
+    this.form.reset({ q: '', sort: 'CLOSING_SOONEST', includeClosed: false });
   }
 
   private query(): OpportunityQuery {
@@ -196,7 +228,8 @@ export class OpportunityListComponent {
       activeOnly: v.includeClosed ? false : undefined,
       sort: (v.sort ?? undefined) as OpportunityQuery['sort'],
       submissionMethod: (v.submissionMethod ?? undefined) as OpportunityQuery['submissionMethod'],
-      compulsoryBriefing: v.noBriefing ? false : undefined,
+      ...daysToClose(v.closesIn, v.minDays),
+      briefing: v.briefing ?? undefined,
       page: this.page(),
       size: this.pageSize,
     };
@@ -211,8 +244,19 @@ export class OpportunityListComponent {
         q: v.q || null, eventType: v.eventType, procurementCategory: v.procurementCategory, province: v.province,
         closingTo: v.closingTo, sort: v.sort === 'CLOSING_SOONEST' ? null : v.sort,
         includeClosed: v.includeClosed ? true : null, page: this.page() || null,
-        submissionMethod: v.submissionMethod, noBriefing: v.noBriefing ? true : null,
+        submissionMethod: v.submissionMethod, briefing: v.briefing,
+        closesIn: v.closesIn, minDays: v.closesIn === 'custom' && v.minDays != null ? v.minDays : null,
       },
     });
   }
+}
+
+/** "min:14" → at least 14 days left; "max:7" → closing within 7 days; "custom" → at least the number typed. */
+export function daysToClose(closesIn: string | null, minDays: number | null): Pick<OpportunityQuery, 'minDaysToClose' | 'maxDaysToClose'> {
+  if (closesIn === 'custom') {
+    return minDays != null && minDays >= 0 && minDays <= 365 ? { minDaysToClose: Math.floor(minDays) } : {};
+  }
+  const m = /^(min|max):(\d+)$/.exec(closesIn ?? '');
+  if (!m) return {};
+  return m[1] === 'min' ? { minDaysToClose: Number(m[2]) } : { maxDaysToClose: Number(m[2]) };
 }

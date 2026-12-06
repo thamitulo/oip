@@ -58,6 +58,11 @@ export class OpportunityDetailComponent {
     return s ? formatClosing(s.closingDate, s.closingAt, s.closingTimeSpecified) : '';
   });
   protected readonly closingRelative = computed(() => relativeDays(this.data()?.summary.daysUntilClosing ?? null));
+  /** A compulsory briefing whose date has passed. */
+  protected readonly briefingPassed = computed(() => {
+    const d = this.data();
+    return !!d?.briefingCompulsory && !!d.briefingAt && new Date(d.briefingAt).getTime() < Date.now();
+  });
   protected readonly briefing = computed(() => this.data()?.briefingAt ? formatDateTime(this.data()!.briefingAt) : null);
 
   constructor() {
