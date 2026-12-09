@@ -36,10 +36,10 @@ import { MatchSettings, NotificationPreferences, PROVINCES } from '../../core/mo
                   <input matInput type="number" min="0" max="30" [(ngModel)]="p.closingReminderDays" /><span matTextSuffix>days</span></mat-form-field>
               </div>
               <mat-form-field appearance="outline"><mat-label>Only these provinces (optional)</mat-label>
-                <mat-select multiple [ngModel]="csv(p.provinces)" (ngModelChange)="p.provinces = $event.join(',')">
+                <mat-select multiple [ngModel]="provinceSel" (ngModelChange)="provinceSel = $event; p.provinces = $event.join(',')">
                   @for (pr of provinces; track pr.code) { <mat-option [value]="pr.code">{{ pr.label }}</mat-option> }</mat-select></mat-form-field>
               <mat-form-field appearance="outline"><mat-label>Only these sectors (optional)</mat-label>
-                <mat-select multiple [ngModel]="csv(p.sectors)" (ngModelChange)="p.sectors = $event.join(',')">
+                <mat-select multiple [ngModel]="sectorSel" (ngModelChange)="sectorSel = $event; p.sectors = $event.join(',')">
                   <mat-option value="GOVERNMENT">Government</mat-option><mat-option value="MINING">Mining</mat-option></mat-select></mat-form-field>
               <div><button mat-flat-button (click)="savePrefs(p)">Save notification settings</button></div>
             </div>
@@ -98,6 +98,12 @@ export class SettingsComponent {
   protected readonly weights = signal<MatchSettings | null>(null);
   protected readonly error = signal<string | null>(null);
   protected password = '';
+  /**
+   * The multi-selects' values, kept as fields. Binding [ngModel] to a method that returns a new array made ngModel
+   * see a "new" value on every change detection, write it back and schedule another pass: an endless loop that froze the page.
+   */
+  protected provinceSel: string[] = [];
+  protected sectorSel: string[] = [];
   protected readonly weightFields = [
     { key: 'weightServices', label: 'Services & products' }, { key: 'weightIndustry', label: 'Industry' },
     { key: 'weightCapability', label: 'Capabilities' }, { key: 'weightGeography', label: 'Geography' },
@@ -106,13 +112,16 @@ export class SettingsComponent {
   protected readonly loaded = computed(() => this.prefs() !== null);
 
   constructor() {
-    this.api.notificationPreferences().subscribe({ next: (p) => this.prefs.set(p), error: (e) => this.error.set(errorMessage(e)) });
+    this.api.notificationPreferences().subscribe({ next: (p) => this.setPrefs(p), error: (e) => this.error.set(errorMessage(e)) });
     this.api.matchSettings().subscribe({ next: (w) => this.weights.set(w), error: (e) => this.error.set(errorMessage(e)) });
   }
 
-  protected csv(v: string | null): string[] {
-    return v ? v.split(',').filter(Boolean) : [];
+  private setPrefs(p: NotificationPreferences): void {
+    this.provinceSel = csv(p.provinces);
+    this.sectorSel = csv(p.sectors);
+    this.prefs.set(p);
   }
+
 
   protected sum(w: MatchSettings): number {
     return [w.weightServices, w.weightIndustry, w.weightCapability, w.weightGeography, w.weightRegistrations, w.weightOther]
@@ -121,7 +130,7 @@ export class SettingsComponent {
 
   protected savePrefs(p: NotificationPreferences): void {
     this.api.saveNotificationPreferences(p).subscribe({
-      next: (x) => { this.prefs.set(x); this.snack.open('Notification settings saved', 'OK', { duration: 2500 }); },
+      next: (x) => { this.setPrefs(x); this.snack.open('Notification settings saved', 'OK', { duration: 2500 }); },
       error: (e) => this.error.set(errorMessage(e)),
     });
   }
@@ -152,4 +161,8 @@ export class SettingsComponent {
       error: (e) => this.error.set(errorMessage(e)),
     });
   }
+}
+
+function csv(v: string | null): string[] {
+  return v ? v.split(',').filter(Boolean) : [];
 }
