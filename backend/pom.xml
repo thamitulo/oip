@@ -41,6 +41,11 @@
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
         </dependency>
+        <!-- E-mail through the SES API when OIP_MAIL_TRANSPORT=ses (af-south-1 has no SES SMTP endpoint). -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>sesv2</artifactId>
+        </dependency>
         <!-- Web, security, persistence -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

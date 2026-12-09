@@ -101,6 +101,9 @@ oip:
   mail:
     enabled: ${OIP_MAIL_ENABLED:false}
     from: ${OIP_MAIL_FROM:no-reply@oip.local}
+    # smtp (spring.mail.* above) or ses: the Amazon SES API with the server's IAM role, no SMTP password.
+    transport: ${OIP_MAIL_TRANSPORT:smtp}
+    ses-region: ${OIP_MAIL_SES_REGION:af-south-1}
   ocr:
     # Reads scanned tender form pages so they can be pre-filled. Needs the Tesseract binary (installed in the Docker
     # image). Without it, digital PDFs still work and scanned pages are reported as unreadable.

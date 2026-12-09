@@ -39,9 +39,10 @@ OIP runs on the shared Bluetank server; its compose file, secret, bucket and dep
    same images.
 
 Documents are kept in the app's private S3 bucket (`OIP_STORAGE=s3`, bluetank-infra `storage_bucket = true`).
-E-mail goes through Amazon SES SMTP as `no-reply@<oip.ses_domain>` (for now `yenza.app`, already verified for
-yenza); bluetank-infra creates a send-only SMTP user and puts its login in the secret. Another SMTP service works
-too: leave `ses_domain` empty and set `oip.mail_host` and its login. `oip.bootstrap_admin_email` in `prod.tfvars` is
+E-mail goes through the Amazon SES API as `no-reply@<oip.ses_domain>` (for now `yenza.app`, already verified for
+yenza): `OIP_MAIL_TRANSPORT=ses`, authenticated by the server's IAM role, which bluetank-infra allows to send as that
+domain only. af-south-1 has no SES SMTP endpoint, so SMTP to SES does not work there. Another SMTP service works
+too: leave `ses_domain` empty and set `oip.mail_host` and its login (`OIP_MAIL_TRANSPORT=smtp`, the default). `oip.bootstrap_admin_email` in `prod.tfvars` is
 used only on the first start.
 
 ## Production guidance (any container platform)
