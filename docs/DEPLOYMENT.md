@@ -21,7 +21,7 @@ without the same key leaves identity numbers unreadable. To rotate it, see "Rota
 SECURITY.md.
 
 Local: `docker compose up --build` (see README). Compose binds ports to `127.0.0.1` only. Host ports are
-configurable when another project already uses them: `OIP_WEB_PORT` (4200), `OIP_API_PORT` (8080),
+configurable when another project already uses them: `OIP_WEB_PORT` (4200), `OIP_API_PORT` (8082),
 `OIP_MAIL_UI_PORT` (8025), e.g. `OIP_WEB_PORT=4300 OIP_API_PORT=8180 docker compose up -d`. Set `OIP_APP_URL` to
 the address people use, because it is used in e-mailed links.
 
