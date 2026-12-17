@@ -30,6 +30,7 @@ import java.util.UUID;
 public class NotificationJobs {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationJobs.class);
+    private static final List<String> IN_APP_ONLY = NotificationService.IN_APP_ONLY.stream().map(Type::name).toList();
 
     private final NamedParameterJdbcTemplate jdbc;
     private final NotificationService notifications;
@@ -164,7 +165,7 @@ public class NotificationJobs {
         return count;
     }
 
-    /** Platform administrators hear about sources that failed twice in a row. */
+    /** Platform administrators see sources that failed twice in a row, in the app only (never by e-mail). */
     int sourceFailures() {
         int count = 0;
         List<Map<String, Object>> failing = jdbc.queryForList("""
@@ -190,7 +191,8 @@ public class NotificationJobs {
     public void deliverEmails() {
         List<Map<String, Object>> pending = jdbc.queryForList("""
                 select d.id, n.title, n.body, n.link, u.email from notification_deliveries d join notifications n on n.id = d.notification_id
-                join users u on u.id = n.user_id where d.status = 'PENDING' and d.channel = 'EMAIL' and d.attempts < 3 limit 50""", Map.of());
+                join users u on u.id = n.user_id where d.status = 'PENDING' and d.channel = 'EMAIL' and d.attempts < 3
+                  and n.type not in (:inAppOnly) limit 50""", Map.of("inAppOnly", IN_APP_ONLY));
         for (Map<String, Object> d : pending) {
             String status;
             String error = null;
@@ -208,7 +210,7 @@ public class NotificationJobs {
             }
             jdbc.update("""
                     update notification_deliveries set status = case when :s = 'FAILED' and attempts < 2 then 'PENDING' else :s end,
-                      attempts = attempts + 1, sent_at = case when :s = 'SENT' then :now else null end, error = :e where id = :id""",
+                      attempts = attempts + 1, sent_at = case when :s = 'SENT' then cast(:now as timestamptz) else null end, error = :e where id = :id""",
                     new MapSqlParameterSource("s", status).addValue("e", error).addValue("id", d.get("id"))
                             .addValue("now", Timestamp.from(clock.instant())));
         }
@@ -220,15 +222,17 @@ public class NotificationJobs {
         List<Map<String, Object>> users = jdbc.queryForList("""
                 select distinct n.user_id, n.tenant_id, u.email from notifications n join users u on u.id = n.user_id
                 left join notification_preferences p on p.user_id = n.user_id and p.tenant_id = n.tenant_id
-                where n.created_at >= now() - interval '1 day' and n.read_at is null
+                where n.created_at >= now() - interval '1 day' and n.read_at is null and n.type not in (:inAppOnly)
                   and coalesce(p.email_enabled, true) and coalesce(p.email_frequency, 'DAILY_DIGEST') = 'DAILY_DIGEST'
-                  and not exists (select 1 from notification_deliveries d where d.notification_id = n.id and d.channel = 'EMAIL')""", Map.of());
+                  and not exists (select 1 from notification_deliveries d where d.notification_id = n.id and d.channel = 'EMAIL')""",
+                Map.of("inAppOnly", IN_APP_ONLY));
         for (Map<String, Object> u : users) {
             List<Map<String, Object>> items = jdbc.queryForList("""
                     select n.id, n.title, n.link from notifications n where n.user_id = :u and n.tenant_id = :t and n.read_at is null
-                      and n.created_at >= now() - interval '1 day'
+                      and n.type not in (:inAppOnly) and n.created_at >= now() - interval '1 day'
                       and not exists (select 1 from notification_deliveries d where d.notification_id = n.id and d.channel = 'EMAIL')
-                    order by n.created_at desc limit 50""", new MapSqlParameterSource("u", u.get("user_id")).addValue("t", u.get("tenant_id")));
+                    order by n.created_at desc limit 50""", new MapSqlParameterSource("u", u.get("user_id")).addValue("t", u.get("tenant_id"))
+                            .addValue("inAppOnly", IN_APP_ONLY));
             if (items.isEmpty()) continue;
             StringBuilder body = new StringBuilder("Your procurement updates:\n\n");
             items.forEach(i -> body.append("• ").append(i.get("title")).append("\n  ").append(appUrl).append(i.get("link")).append("\n"));

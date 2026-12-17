@@ -29,7 +29,10 @@ public class NotificationService {
     }
 
     /** Types that are e-mailed immediately when the user enabled urgent alerts, regardless of digest settings. */
-    static final Set<Type> URGENT = Set.of(Type.CLOSING_SOON, Type.CLOSING_DATE_CHANGED, Type.TASK_DUE, Type.ASSIGNED, Type.SOURCE_FAILURE);
+    static final Set<Type> URGENT = Set.of(Type.CLOSING_SOON, Type.CLOSING_DATE_CHANGED, Type.TASK_DUE, Type.ASSIGNED);
+
+    /** Types that are only shown in the app: never e-mailed, neither immediately nor in the daily digest. */
+    static final Set<Type> IN_APP_ONLY = Set.of(Type.SOURCE_FAILURE);
 
     public record NotificationDto(UUID id, Type type, String title, String body, String link, UUID opportunityId,
                                   Instant readAt, Instant createdAt) {
@@ -68,7 +71,7 @@ public class NotificationService {
         if (created == 0) {
             return false;
         }
-        boolean immediate = prefs.emailEnabled() && ("IMMEDIATE".equals(prefs.emailFrequency())
+        boolean immediate = prefs.emailEnabled() && !IN_APP_ONLY.contains(type) && ("IMMEDIATE".equals(prefs.emailFrequency())
                 || (prefs.urgentAlerts() && URGENT.contains(type) && !"OFF".equals(prefs.emailFrequency())));
         if (immediate) {
             jdbc.update("insert into notification_deliveries (id, notification_id, channel, status, created_at) values (:id, :n, 'EMAIL', 'PENDING', :now)",
